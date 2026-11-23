@@ -1,0 +1,13 @@
+# python3 -m pip install -r requirements.txt
+# python3 -m pip install --upgrade -r requirements.txt
+
+fullflow>=4.0.6
+fullplot>=2.0.1
+numpy
+scipy
+
+# Maps only
+pymsis>=0.13.0
+thermoprop>=2.1.2
+PyYAML
+tzdata; sys_platform == "win32" # Windows only

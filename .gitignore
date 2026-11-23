@@ -1,0 +1,33 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.vscode
+
+dist/
+build/
+*.egg-info/
+
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+.DS_Store
+test.py
+
+
+# ---- Generated Files ---- #
+*.h5
+*.hdf5
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.json
+
+
+# ---- Maps and Resources Exceptions ---- #
+!**/[Mm]aps/**
+!**/[Rr]esources/**

@@ -1,0 +1,18 @@
+from scipy.constants import psi, degree
+
+# ---- Bang Bang ----#
+OX_BANG_BANG_STATE      = 0.0
+FUEL_BANG_BANG_STATE    = 0.0
+BANG_BANG_UPPER_LIMIT   = 2.0 * psi
+BANG_BANG_LOWER_LIMIT   = 3.0 * psi
+
+# ---- Switch Valves ---- #
+OX_SWITCH_STATE         = 0.0
+FUEL_SWITCH_STATE       = 0.0
+FUEL_SWITCH_PRESSURE    = 2500.0 * psi
+OX_SWITCH_PRESSURE      = 2500.0 * psi
+
+
+
+# ---- Canards ---- #
+CANARD_DEFLECTION       = 0.0 * degree

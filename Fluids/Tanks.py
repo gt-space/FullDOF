@@ -1,0 +1,209 @@
+from fullflow import *
+
+import CONFIGURATION as CONFIG
+from Vehicle import (
+    Vehicle,
+    OX_TANK_ULLAGE_MASS,
+    FUEL_TANK_ULLAGE_MASS,
+    OX_TANK_LIQUID_MASS,
+    FUEL_TANK_LIQUID_MASS,
+    OX_ULLAGE_PRESSURE,
+    FUEL_ULLAGE_PRESSURE,
+    OX_ULLAGE_TEMPERATURE,
+    FUEL_ULLAGE_TEMPERATURE,
+    OX_TANK_LIQUID_PRESSURE,
+    FUEL_TANK_LIQUID_PRESSURE,
+    OX_TANK_LIQUID_TEMPERATURE,
+    FUEL_TANK_LIQUID_TEMPERATURE,
+    OX_ULLAGE_VOLUME,
+    FUEL_ULLAGE_VOLUME,
+    OX_TANK_LIQUID_VOLUME,
+    FUEL_TANK_LIQUID_VOLUME,
+    OX_RELIEF_STATE,
+    FUEL_RELIEF_STATE,
+    OMV_STATE,
+    FMV_STATE,
+    OX_INJECTOR_MANIFOLD_PRESSURE,
+    FUEL_INJECTOR_MANIFOLD_PRESSURE,
+    OX_SYSTEM_MASS_FLOW,
+    FUEL_SYSTEM_MASS_FLOW,
+    AMBIENT_PRESSURE
+)
+from .Pressurization import (
+    OX_PRESSURANT_FLOW,
+    FUEL_PRESSURANT_FLOW,
+    OX_PRESSURANT_TOTAL_ENTHALPY,
+    FUEL_PRESSURANT_TOTAL_ENTHALPY,
+)
+
+
+# ---- Property Maps ---- #
+OxUllageGas = Map.from_hdf5(
+    "Ox Tank Ullage", Vehicle, CONFIG.FLUIDS_MAP,
+    group=CONFIG.PRESSURANT_GROUP,
+    inputs={"pressure": OX_ULLAGE_PRESSURE, "temperature": OX_ULLAGE_TEMPERATURE},
+)
+
+FuelUllageGas = Map.from_hdf5(
+    "Fuel Tank Ullage", Vehicle, CONFIG.FLUIDS_MAP,
+    group=CONFIG.PRESSURANT_GROUP,
+    inputs={"pressure": FUEL_ULLAGE_PRESSURE, "temperature": FUEL_ULLAGE_TEMPERATURE},
+)
+
+TankFuel = Map.from_hdf5(
+    "Tank Fuel", Vehicle, CONFIG.FLUIDS_MAP,
+    group=CONFIG.FUEL_GROUP,
+    inputs={"pressure": FUEL_TANK_LIQUID_PRESSURE, "temperature": FUEL_TANK_LIQUID_TEMPERATURE},
+)
+
+TankOx = Map.from_hdf5(
+    "Tank Ox", Vehicle, CONFIG.FLUIDS_MAP,
+    group=CONFIG.OXIDIZER_GROUP,
+    inputs={"pressure": OX_TANK_LIQUID_PRESSURE, "temperature": OX_TANK_LIQUID_TEMPERATURE},
+)
+
+
+
+
+# ---- Pressure Relief Logic ---- #
+def PressureRelief(t, pressure, set_pressure):
+    if pressure > set_pressure : return 1.0
+    return 0.0
+
+OxReliefCondition = Sequence(
+    "Ox Relief Condition",
+    Vehicle,
+    target=OX_RELIEF_STATE,
+    function=PressureRelief,
+    inputs=[OX_ULLAGE_PRESSURE,
+            CONFIG.OX_RELIEF_PRESSURE],
+)
+
+FuelReliefCondition = Sequence(
+    "Fuel Relief Condition",
+    Vehicle,
+    target=FUEL_RELIEF_STATE,
+    function=PressureRelief,
+    inputs=[FUEL_ULLAGE_PRESSURE,
+            CONFIG.FUEL_RELIEF_PRESSURE]
+)
+
+
+
+# ---- Components ---- #
+OxUllage = Volume(
+    "Ox Ullage",
+    Vehicle,
+    pressure=OX_ULLAGE_PRESSURE,
+    temperature=OX_ULLAGE_TEMPERATURE,
+    volume=OX_ULLAGE_VOLUME,
+    density=OxUllageGas.density,
+    internal_energy=OxUllageGas.internal_energy,
+    enthalpy=OxUllageGas.enthalpy,
+    energy_variable="temperature",
+    mass_flow_in=OX_PRESSURANT_FLOW,
+    total_enthalpy_in=OX_PRESSURANT_TOTAL_ENTHALPY,
+    mass=OX_TANK_ULLAGE_MASS,
+)
+
+
+FuelUllage = Volume(
+    "Fuel Ullage",
+    Vehicle,
+    pressure=FUEL_ULLAGE_PRESSURE,
+    temperature=FUEL_ULLAGE_TEMPERATURE,
+    volume=FUEL_ULLAGE_VOLUME,
+    density=FuelUllageGas.density,
+    internal_energy=FuelUllageGas.internal_energy,
+    enthalpy=FuelUllageGas.enthalpy,
+    energy_variable="temperature",
+    mass_flow_in=FUEL_PRESSURANT_FLOW,
+    total_enthalpy_in=FUEL_PRESSURANT_TOTAL_ENTHALPY,
+    mass=FUEL_TANK_ULLAGE_MASS,
+)
+
+
+OxTankLiquid = Volume(
+    "Ox Tank Liquid Node",
+    Vehicle,
+    pressure=OX_TANK_LIQUID_PRESSURE,
+    volume=OX_TANK_LIQUID_VOLUME,
+    mass=OX_TANK_LIQUID_MASS,
+    density=TankOx.density,
+    mass_flow_out=OX_SYSTEM_MASS_FLOW,
+)
+
+FuelTankLiquid = Volume(
+    "Fuel Tank Liquid Node",
+    Vehicle,
+    pressure=FUEL_TANK_LIQUID_PRESSURE,
+    volume=FUEL_TANK_LIQUID_VOLUME,
+    mass=FUEL_TANK_LIQUID_MASS,
+    density=TankFuel.density,
+    mass_flow_out=FUEL_SYSTEM_MASS_FLOW,
+)
+
+
+OxUllageBalance = Balance(
+    "Ox Liquid Surface Pressure Balance",
+    Vehicle,
+    variable=OxTankLiquid.volume,
+    function=OxTankLiquid.pressure - OxUllage.pressure,
+)
+
+FuelUllageBalance = Balance(
+    "Fuel Liquid Surface Pressure Balance",
+    Vehicle,
+    variable=FuelTankLiquid.volume,
+    function=FuelTankLiquid.pressure - FuelUllage.pressure,
+)
+
+
+OxRelief = CompressibleOrifice(
+    "Ox Tank Relief Valve",
+    Vehicle,
+    upstream_total_pressure=OxUllage.pressure,
+    upstream_total_temperature=OxUllage.temperature,
+    downstream_pressure=AMBIENT_PRESSURE,
+    discharge_coefficient=OX_RELIEF_STATE,
+    cross_sectional_area=CONFIG.OX_RELIEF_CDA,
+    gas_constant=OxUllageGas.gas_constant,
+    specific_heat_ratio=OxUllageGas.gamma,
+    mass_flow=OxUllage.mass_flow_out,
+)
+
+FuelRelief = CompressibleOrifice(
+    "Fuel Tank Relief Valve",
+    Vehicle,
+    upstream_total_pressure=FuelUllage.pressure,
+    upstream_total_temperature=FuelUllage.temperature,
+    downstream_pressure=AMBIENT_PRESSURE,
+    discharge_coefficient=FUEL_RELIEF_STATE,
+    cross_sectional_area=CONFIG.FUEL_RELIEF_CDA,
+    gas_constant=FuelUllageGas.gas_constant,
+    specific_heat_ratio=FuelUllageGas.gamma,
+    mass_flow=FuelUllage.mass_flow_out,
+)
+
+
+FuelSystem = DischargeCoefficient(
+    "Fuel System CdA",
+    Vehicle,
+    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE,
+    downstream_pressure=FUEL_INJECTOR_MANIFOLD_PRESSURE,
+    density=TankFuel.density,
+    discharge_coefficient=FMV_STATE,
+    cross_sectional_area=CONFIG.FUEL_SYSTEM_CDA,
+    mass_flow=FUEL_SYSTEM_MASS_FLOW,
+)
+
+OxSystem = DischargeCoefficient(
+    "Ox System CdA",
+    Vehicle,
+    upstream_pressure=OX_TANK_LIQUID_PRESSURE,
+    downstream_pressure=OX_INJECTOR_MANIFOLD_PRESSURE,
+    density=TankOx.density,
+    discharge_coefficient=OMV_STATE,
+    cross_sectional_area=CONFIG.OX_SYSTEM_CDA,
+    mass_flow=OX_SYSTEM_MASS_FLOW,
+)
