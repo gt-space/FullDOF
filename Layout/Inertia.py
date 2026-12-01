@@ -60,5 +60,5 @@ class Inertia(Component):
         self.wet_mass.value = mass
         self.first_moment.value = h
         self.cg_wet_body.value = cg
-        self.inertia_dry_cg.value = I
-        self.inertia_wet_cg.value = I - mass * (np.dot(cg, cg) * np.eye(3) - np.outer(cg, cg))
+        self.inertia_about_dry_cg.value = I
+        self.inertia_about_wet_cg.value = I - mass * (np.dot(cg, cg) * np.eye(3) - np.outer(cg, cg))

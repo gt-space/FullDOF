@@ -50,10 +50,10 @@ class Kinetics(Component):
 
         J = ((h - self.first_moment.previous) / self.dt + L
             if self.dt > 0
-            else np.asarray(CONFIG.INITIAL_INTERNAL_MOMENTUM_BODY, dtype=float))
+            else np.asarray(CONFIG.INTERNAL_MOMENTUM_BODY, dtype=float))
 
         # Replace with K = self.fluid_angular_momentum() when fluid angular momentum is implemented
-        K = np.asarray(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY, dtype=float)
+        K = np.asarray(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY, dtype=float)
 
         hx = np.array([
             [0.0, -h[2], h[1]],

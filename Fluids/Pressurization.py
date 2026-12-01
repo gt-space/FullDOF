@@ -1,8 +1,10 @@
+import fullplot as fplt
 from fullflow import *
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    COPV_VOLUME,
     COPV_PRESSURE,
     COPV_TEMPERATURE,
     COPV_GAS_MASS,
@@ -30,14 +32,13 @@ COPVGas = Map.from_hdf5(
 
 
 
-
 # ---- Components ----#
 COPV = Volume(
     "COPV",
     Vehicle,
     pressure=COPV_PRESSURE,
     temperature=COPV_TEMPERATURE,
-    volume=CONFIG.COPV_VOLUME,
+    volume=COPV_VOLUME,
     density=COPVGas.density,
     internal_energy=COPVGas.internal_energy,
     enthalpy=COPVGas.enthalpy,

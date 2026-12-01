@@ -14,8 +14,8 @@ from Vehicle import (
     OX_TANK_LIQUID_VOLUME,
     FUEL_TANK_LIQUID_VOLUME,
     CG_WET_BODY,
-    INERTIA_DRY_CG,
-    INERTIA_WET_CG,
+    INERTIA_ABOUT_DRY_CG,
+    INERTIA_ABOUT_WET_CG,
 )
 from .Distribution import Distribution
 from .Inertia import Inertia
@@ -64,6 +64,6 @@ VehicleInertia = Inertia(
     wet_mass=WET_MASS,
     first_moment=FIRST_MOMENT_BODY,
     cg_wet_body=CG_WET_BODY,
-    inertia_dry_cg=INERTIA_DRY_CG,
-    inertia_wet_cg=INERTIA_WET_CG,
+    inertia_about_dry_cg=INERTIA_ABOUT_DRY_CG,
+    inertia_about_wet_cg=INERTIA_ABOUT_WET_CG,
 )

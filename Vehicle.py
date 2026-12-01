@@ -1,12 +1,44 @@
 import numpy as np
 from scipy.constants import psi, liter, lbf, kilo, foot, degree
+
+import fullplot as fplt
 from fullflow import Network, State, StateArray
 
 import CONFIGURATION as CONFIG 
 
 
-# ---- Network ---- #
+
+
+# ==== Network ==== #
 Vehicle = Network(f"{CONFIG.NAME}")
+
+
+
+
+# ---- Vehicle Geometry ---- #
+layout_map = fplt.open(CONFIG.LAYOUT_MAP)
+
+COPV_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.COPV_GROUP}/cell_volume")))
+OX_TANK_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.OX_TANK_GROUP}/cell_volume")))
+FUEL_TANK_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/cell_volume")))
+
+
+
+NOZZLE_POSITION_BODY = np.asarray(layout_map.read("ports/nozzle_exit/position_body"), dtype=float,)
+
+if NOZZLE_POSITION_BODY.shape != (3,) or not np.all(np.isfinite(NOZZLE_POSITION_BODY)):
+    raise ValueError("Invalid nozzle position in layout map")
+
+if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
+    raise ValueError("Initial nozzle direction must be a unit vector")
+
+NOZZLE_DIRECTION_BODY = StateArray([
+    State(CONFIG.NOZZLE_DIRECTION_BODY[0]),
+    State(CONFIG.NOZZLE_DIRECTION_BODY[1]),
+    State(CONFIG.NOZZLE_DIRECTION_BODY[2]),
+])
+
+
 
 
 
@@ -79,13 +111,6 @@ LINEAR_MOMENTUM_BODY = StateArray([
     PZ_BODY,
 ])
 
-# ---- Nozzle Direction: Body Frame [-] ---- #
-NOZZLE_DIRECTION_BODY = StateArray([
-    State(CONFIG.NOZZLE_DIRECTION_BODY[0]),
-    State(CONFIG.NOZZLE_DIRECTION_BODY[1]),
-    State(CONFIG.NOZZLE_DIRECTION_BODY[2]),
-])
-
 
 
 
@@ -123,9 +148,9 @@ MOMENT_BODY = StateArray([MX_BODY, MY_BODY, MZ_BODY])
 
 
 # ---- Angular Momentum About Dry CG [kg*m^2/s] ---- #
-HX_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[0])
-HY_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[1])
-HZ_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[2])
+HX_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[0])
+HY_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[1])
+HZ_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[2])
 
 ANGULAR_MOMENTUM_DRY_BODY = StateArray([
     HX_BODY,
@@ -240,8 +265,8 @@ CG_WET_BODY = StateArray([
 
 
 # ---- Inertia Tensors [kg*m^2] ---- #
-INERTIA_DRY_CG = State()
-INERTIA_WET_CG = State()
+INERTIA_ABOUT_DRY_CG = State()
+INERTIA_ABOUT_WET_CG = State()
 
 
 
@@ -292,8 +317,8 @@ FUEL_TANK_ULLAGE_MASS = State()
 OX_TANK_LIQUID_MASS = State()
 FUEL_TANK_LIQUID_MASS = State()
 
-OX_ULLAGE_VOLUME = CONFIG.OX_TANK_VOLUME - OX_TANK_LIQUID_VOLUME
-FUEL_ULLAGE_VOLUME = CONFIG.FUEL_TANK_VOLUME - FUEL_TANK_LIQUID_VOLUME
+OX_ULLAGE_VOLUME = OX_TANK_VOLUME - OX_TANK_LIQUID_VOLUME
+FUEL_ULLAGE_VOLUME = FUEL_TANK_VOLUME - FUEL_TANK_LIQUID_VOLUME
 
 OX_RELIEF_STATE = State(0.0)
 FUEL_RELIEF_STATE = State(0.0)
@@ -382,8 +407,8 @@ Vehicle.track('Wet CG Z Body [m]', CG_WET_Z)
 
 
 # ---- Inertia Tracks ---- #
-Vehicle.track('Inertia Tensor Dry CG [kg*m^2]', INERTIA_DRY_CG)
-Vehicle.track('Inertia Tensor Wet CG [kg*m^2]', INERTIA_WET_CG)
+Vehicle.track('Inertia Tensor Dry CG [kg*m^2]', INERTIA_ABOUT_DRY_CG)
+Vehicle.track('Inertia Tensor Wet CG [kg*m^2]', INERTIA_ABOUT_WET_CG)
 
 
 # ---- Pressurization Tracks ---- #

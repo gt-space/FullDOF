@@ -1,7 +1,3 @@
-import numpy as np
-import fullplot as fplt
-from fullflow import State, StateArray
-
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
@@ -16,7 +12,7 @@ from Vehicle import (
     ANGULAR_MOMENTUM_DRY_BODY,
     WET_MASS,
     FIRST_MOMENT_BODY,
-    INERTIA_DRY_CG,
+    INERTIA_ABOUT_DRY_CG,
     CG_WET_BODY,
     FORCE_BODY,
     FORCE_INERTIAL,
@@ -25,6 +21,7 @@ from Vehicle import (
     THRUST,
     GRAVITY,
     NOZZLE_MASS_FLOW,
+    NOZZLE_POSITION_BODY,
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
     AIR_RELATIVE_VELOCITY_INERTIAL,
@@ -39,23 +36,6 @@ from .Frames import (
 
 
 
-
-# ---- Port Geometry ---- #
-file = fplt.open(CONFIG.LAYOUT_MAP)
-
-nozzle_position = np.asarray(
-    file.read("ports/nozzle_exit/position_body"),
-    dtype=float,
-)
-
-if nozzle_position.shape != (3,) or not np.all(np.isfinite(nozzle_position)):
-    raise ValueError("Invalid nozzle position in layout map")
-
-if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
-    raise ValueError("Initial nozzle direction must be a unit vector")
-
-
-
 # ---- Initial Orientation ---- #
 QUATERNION.value = quaternion_from_rail(
     CONFIG.RAIL_INCLINATION,
@@ -67,9 +47,12 @@ ROTATION_BODY_TO_INERTIAL <<= lambda: (
 )
 
 
-# ---- Gravity ---- #
+#--- Inertial Forces ---- #
 FZ_INERTIAL <<= -WET_MASS * GRAVITY
-GRAVITY_BODY = ROTATION_BODY_TO_INERTIAL.T @ FORCE_INERTIAL
+
+
+# ---- Gravity ---- #
+WEIGHT_BODY = ROTATION_BODY_TO_INERTIAL.T @ FORCE_INERTIAL
 
 
 
@@ -79,12 +62,12 @@ THRUST_BODY = THRUST * NOZZLE_DIRECTION_BODY
 
 
 # ---- Body Forces ---- #
-FORCE_BODY <<= THRUST_BODY + GRAVITY_BODY
+FORCE_BODY <<= THRUST_BODY + WEIGHT_BODY
 
 
 
 # ---- Body Moments ---- #
-MOMENT_BODY <<= -THRUST_BODY.cross(nozzle_position) + CG_WET_BODY.cross(GRAVITY_BODY)
+MOMENT_BODY <<= -THRUST_BODY.cross(NOZZLE_POSITION_BODY) + CG_WET_BODY.cross(WEIGHT_BODY)
 
 
 # ---- Momentum ---- #
@@ -93,7 +76,7 @@ VehicleMomentum = Kinetics(
     Vehicle,
     mass=WET_MASS,
     first_moment=FIRST_MOMENT_BODY,
-    inertia=INERTIA_DRY_CG,
+    inertia=INERTIA_ABOUT_DRY_CG,
     linear_momentum=LINEAR_MOMENTUM_BODY,
     angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
     force=FORCE_BODY,
@@ -101,7 +84,7 @@ VehicleMomentum = Kinetics(
     velocity=VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
     ports=[
-        (NOZZLE_MASS_FLOW, nozzle_position), # eventually add relief valves / RCS
+        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # eventually add relief valves / RCS
     ],
 )
 
