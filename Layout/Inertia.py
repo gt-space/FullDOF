@@ -16,8 +16,8 @@ class Inertia(Component):
         wet_mass: State = None,
         first_moment: State = None,
         cg_wet_body: StateArray = None,
-        inertia_dry_cg: State = None,
-        inertia_wet_cg: State = None,
+        inertia_about_dry_cg: State = None,
+        inertia_about_wet_cg: State = None,
     ):
         self.setup()
         self.fluids = fluids
