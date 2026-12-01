@@ -1,14 +1,9 @@
 import numpy as np
-import fullplot as fplt
-
-import CONFIGURATION as CONFIG
 
 
 class Distribution:
 
-    def __init__(self, group: str):
-
-        file = fplt.open(CONFIG.LAYOUT_MAP)
+    def __init__(self, file, group: str):
 
         try:
             version = int(file.read("schema_version"))
@@ -39,7 +34,7 @@ class Distribution:
 
         self.centroid = self.cell_first_moment / self.cell_volume[:, None]
 
-        self.volume = float(np.sum(self.cell_volume))
+        self.volume = float(file.read(f"{path}/total_volume"))
         self.first_moment = np.sum(self.cell_first_moment, axis=0)
         self.inertia = np.sum(self.cell_inertia, axis=0)
 

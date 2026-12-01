@@ -1,8 +1,7 @@
-import fullplot as fplt
-
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    LAYOUT_MAP,
     DRY_MASS,
     WET_MASS,
     FIRST_MOMENT_BODY,
@@ -22,16 +21,14 @@ from .Inertia import Inertia
 
 
 # ---- Dry Vehicle ---- #
-file = fplt.open(CONFIG.LAYOUT_MAP)
-
-DRY_MASS.value = float(file.read("vehicle/dry_mass"))
-dry_inertia = file.read("vehicle/dry_inertia")
+DRY_MASS.value = float(LAYOUT_MAP.read("vehicle/dry_mass"))
+dry_inertia = LAYOUT_MAP.read("vehicle/dry_inertia")
 
 
 # ---- Fluid Distributions ---- #
-COPVDistribution = Distribution(CONFIG.COPV_GROUP)
-OxDistribution = Distribution(CONFIG.OX_TANK_GROUP)
-FuelDistribution = Distribution(CONFIG.FUEL_TANK_GROUP)
+COPVDistribution = Distribution(LAYOUT_MAP, CONFIG.COPV_GROUP)
+OxDistribution = Distribution(LAYOUT_MAP, CONFIG.OX_TANK_GROUP)
+FuelDistribution = Distribution(LAYOUT_MAP, CONFIG.FUEL_TANK_GROUP)
 
 
 # ---- Vehicle Mass Properties ---- #

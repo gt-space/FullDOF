@@ -644,6 +644,10 @@ def write_map(
 
             g = group.create_group(name)
 
+            g.create_dataset(
+                "total_volume", data=float(np.sum(volume))
+            ).attrs["units"] = "m^3"
+
             for key, values, units in (
                 ("cell_volume", volume, "m^3"),
                 ("cell_first_moment", first, "m^4"),

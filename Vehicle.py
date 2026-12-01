@@ -16,15 +16,15 @@ Vehicle = Network(f"{CONFIG.NAME}")
 
 
 # ---- Vehicle Geometry ---- #
-layout_map = fplt.open(CONFIG.LAYOUT_MAP)
+LAYOUT_MAP = fplt.open(CONFIG.LAYOUT_MAP)
 
-COPV_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.COPV_GROUP}/cell_volume")))
-OX_TANK_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.OX_TANK_GROUP}/cell_volume")))
-FUEL_TANK_VOLUME = float(np.sum(layout_map.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/cell_volume")))
+COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volume"))
+OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
+FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/total_volume"))
 
 
 
-NOZZLE_POSITION_BODY = np.asarray(layout_map.read("ports/nozzle_exit/position_body"), dtype=float,)
+NOZZLE_POSITION_BODY = np.asarray(LAYOUT_MAP.read("ports/nozzle_exit/position_body"), dtype=float,)
 
 if NOZZLE_POSITION_BODY.shape != (3,) or not np.all(np.isfinite(NOZZLE_POSITION_BODY)):
     raise ValueError("Invalid nozzle position in layout map")
@@ -148,9 +148,9 @@ MOMENT_BODY = StateArray([MX_BODY, MY_BODY, MZ_BODY])
 
 
 # ---- Angular Momentum About Dry CG [kg*m^2/s] ---- #
-HX_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[0])
-HY_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[1])
-HZ_BODY = State(CONFIG.INITIAL_INTERNAL_ANGULAR_MOMENTUM_BODY[2])
+HX_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[0])
+HY_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[1])
+HZ_BODY = State(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY[2])
 
 ANGULAR_MOMENTUM_DRY_BODY = StateArray([
     HX_BODY,

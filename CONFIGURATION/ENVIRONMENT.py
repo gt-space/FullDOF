@@ -1,9 +1,3 @@
-# ---- Maps ---- #
-ATMOSPHERE_MAP          = "Maps/ATMOSPHERE_MAPS.h5"
-ATMOSPHERE_GROUP        = "atmosphere"
-
-
-
 # ---- Launch Location ---- #
 LATITUDE                = 40.869075
 LONGITUDE               = -119.113158
