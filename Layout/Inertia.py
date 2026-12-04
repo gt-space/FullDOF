@@ -12,7 +12,7 @@ class Inertia(Component):
         fluids: list,
         dry_mass: State,
         dry_inertia,
-        settling_direction, # change later
+        settling_direction,
         wet_mass: State = None,
         first_moment: State = None,
         cg_wet_body: StateArray = None,
@@ -22,9 +22,11 @@ class Inertia(Component):
         self.setup()
         self.fluids = fluids
 
+
     @property
     def ignored_export_attributes(self):
         return {"fluids"}
+
 
     def evaluate_states(self):
 
@@ -41,14 +43,13 @@ class Inertia(Component):
             vl = float(liquid_volume.value) if isinstance(liquid_volume, State) else float(liquid_volume)
 
             vl, ql, tl, _ = distribution.at(vl, direction)
-
             vg = distribution.volume - vl
 
             if (ml > 0 and vl <= 0) or (mg > 0 and vg <= 0):
                 raise ValueError("Nonzero fluid mass has zero occupied volume")
 
-            rho_l = ml / vl if vl > 0 else 0.0
-            rho_g = mg / vg if vg > 0 else 0.0
+            rho_l = ml / vl if vl > 0 else 0.0  # assumes constant density for liquid volume
+            rho_g = mg / vg if vg > 0 else 0.0  # assumes constant density for gas volume
 
             mass += ml + mg
 

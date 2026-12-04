@@ -18,6 +18,8 @@ Vehicle = Network(f"{CONFIG.NAME}")
 # ---- Vehicle Geometry ---- #
 LAYOUT_MAP = fplt.open(CONFIG.LAYOUT_MAP)
 
+DRY_MASS = State(float(LAYOUT_MAP.read("vehicle/dry_mass")))
+
 COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volume"))
 OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
 FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/total_volume"))
@@ -238,9 +240,7 @@ TOTAL_ANGLE_OF_ATTACK = State()
 
 
 # ---- Vehicle Mass Properties ---- #
-DRY_MASS = State()
 WET_MASS = State()
-
 FIRST_MOMENT_BODY = State(np.zeros(3))
 
 
@@ -399,7 +399,6 @@ Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 # ---- Mass Layout Tracks ---- #
 Vehicle.track('Dry Mass [kg]', DRY_MASS)
 Vehicle.track('Wet Mass [kg]', WET_MASS)
-Vehicle.track('First Mass Moment Body [kg*m]', FIRST_MOMENT_BODY)
 Vehicle.track('Wet CG X Body [m]', CG_WET_X)
 Vehicle.track('Wet CG Y Body [m]', CG_WET_Y)
 Vehicle.track('Wet CG Z Body [m]', CG_WET_Z)
