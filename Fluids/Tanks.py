@@ -19,6 +19,10 @@ from Vehicle import (
     FUEL_ULLAGE_VOLUME,
     OX_TANK_LIQUID_VOLUME,
     FUEL_TANK_LIQUID_VOLUME,
+    OX_TANK_ULLAGE_DENSITY,
+    FUEL_TANK_ULLAGE_DENSITY,
+    OX_TANK_LIQUID_DENSITY,
+    FUEL_TANK_LIQUID_DENSITY,
     OX_RELIEF_STATE,
     FUEL_RELIEF_STATE,
     OMV_STATE,
@@ -63,6 +67,13 @@ TankOx = Map.from_hdf5(
 )
 
 
+OX_TANK_ULLAGE_DENSITY <<= OxUllageGas.density
+FUEL_TANK_ULLAGE_DENSITY <<= FuelUllageGas.density
+
+OX_TANK_LIQUID_DENSITY <<= TankOx.density
+FUEL_TANK_LIQUID_DENSITY <<= TankFuel.density
+
+
 
 
 # ---- Pressure Relief Logic ---- #
@@ -97,7 +108,7 @@ OxUllage = Volume(
     pressure=OX_ULLAGE_PRESSURE,
     temperature=OX_ULLAGE_TEMPERATURE,
     volume=OX_ULLAGE_VOLUME,
-    density=OxUllageGas.density,
+    density=OX_TANK_ULLAGE_DENSITY,
     internal_energy=OxUllageGas.internal_energy,
     enthalpy=OxUllageGas.enthalpy,
     energy_variable="temperature",
@@ -113,7 +124,7 @@ FuelUllage = Volume(
     pressure=FUEL_ULLAGE_PRESSURE,
     temperature=FUEL_ULLAGE_TEMPERATURE,
     volume=FUEL_ULLAGE_VOLUME,
-    density=FuelUllageGas.density,
+    density=FUEL_TANK_ULLAGE_DENSITY,
     internal_energy=FuelUllageGas.internal_energy,
     enthalpy=FuelUllageGas.enthalpy,
     energy_variable="temperature",
@@ -129,7 +140,7 @@ OxTankLiquid = Volume(
     pressure=OX_TANK_LIQUID_PRESSURE,
     volume=OX_TANK_LIQUID_VOLUME,
     mass=OX_TANK_LIQUID_MASS,
-    density=TankOx.density,
+    density=OX_TANK_LIQUID_DENSITY,
     mass_flow_out=OX_SYSTEM_MASS_FLOW,
 )
 
@@ -139,7 +150,7 @@ FuelTankLiquid = Volume(
     pressure=FUEL_TANK_LIQUID_PRESSURE,
     volume=FUEL_TANK_LIQUID_VOLUME,
     mass=FUEL_TANK_LIQUID_MASS,
-    density=TankFuel.density,
+    density=FUEL_TANK_LIQUID_DENSITY,
     mass_flow_out=FUEL_SYSTEM_MASS_FLOW,
 )
 

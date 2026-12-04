@@ -1,4 +1,3 @@
-
 import numpy as np
 from fullflow import Component, Network, State, StateArray
 
@@ -36,20 +35,19 @@ class Inertia(Component):
 
         direction = np.asarray(self.settling_direction.value, dtype=float)
 
-        for distribution, gas_mass, liquid_mass, liquid_volume in self.fluids:
+        for distribution, gas_mass, gas_density, liquid_mass, liquid_density, liquid_volume in self.fluids:
 
             mg = float(gas_mass.value)
+            rho_g = float(gas_density.value)
+
             ml = float(liquid_mass.value) if isinstance(liquid_mass, State) else float(liquid_mass)
+            rho_l = float(liquid_density.value) if isinstance(liquid_density, State) else float(liquid_density)
             vl = float(liquid_volume.value) if isinstance(liquid_volume, State) else float(liquid_volume)
 
             vl, ql, tl, _ = distribution.at(vl, direction)
-            vg = distribution.volume - vl
 
-            if (ml > 0 and vl <= 0) or (mg > 0 and vg <= 0):
+            if (ml > 0 and vl <= 0) or (mg > 0 and vl >= distribution.volume):
                 raise ValueError("Nonzero fluid mass has zero occupied volume")
-
-            rho_l = ml / vl if vl > 0 else 0.0  # assumes constant density for liquid volume
-            rho_g = mg / vg if vg > 0 else 0.0  # assumes constant density for gas volume
 
             mass += ml + mg
 

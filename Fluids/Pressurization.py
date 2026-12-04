@@ -8,6 +8,7 @@ from Vehicle import (
     COPV_PRESSURE,
     COPV_TEMPERATURE,
     COPV_GAS_MASS,
+    COPV_GAS_DENSITY,
     OX_PRESSURANT_FLOW,
     FUEL_PRESSURANT_FLOW,
     OX_ULLAGE_PRESSURE,
@@ -29,6 +30,7 @@ COPVGas = Map.from_hdf5(
     inputs={"pressure": COPV_PRESSURE, "temperature": COPV_TEMPERATURE},
 )
 
+COPV_GAS_DENSITY <<= COPVGas.density
 
 
 
@@ -39,7 +41,7 @@ COPV = Volume(
     pressure=COPV_PRESSURE,
     temperature=COPV_TEMPERATURE,
     volume=COPV_VOLUME,
-    density=COPVGas.density,
+    density=COPV_GAS_DENSITY,
     internal_energy=COPVGas.internal_energy,
     enthalpy=COPVGas.enthalpy,
     energy_variable='temperature',
