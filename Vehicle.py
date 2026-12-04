@@ -18,8 +18,6 @@ Vehicle = Network(f"{CONFIG.NAME}")
 # ---- Vehicle Geometry ---- #
 LAYOUT_MAP = fplt.open(CONFIG.LAYOUT_MAP)
 
-DRY_MASS = State(float(LAYOUT_MAP.read("vehicle/dry_mass")))
-
 COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volume"))
 OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
 FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/total_volume"))
@@ -171,6 +169,16 @@ ROTATION_BODY_TO_INERTIAL = State(np.eye(3))
 
 
 
+# ---- Liquid Settling: Body Frame ---- #
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.LIQUID_SETTLING_DIRECTION_BODY])
+
+# ---- Liquid Surface Offsets [m] ---- #
+OX_TANK_SURFACE_OFFSET = State()
+FUEL_TANK_SURFACE_OFFSET = State()
+
+
+
+
 
 
 
@@ -241,7 +249,6 @@ TOTAL_ANGLE_OF_ATTACK = State()
 
 # ---- Vehicle Mass Properties ---- #
 WET_MASS = State()
-FIRST_MOMENT_BODY = State(np.zeros(3))
 
 
 
@@ -402,7 +409,6 @@ Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 
 
 # ---- Mass Layout Tracks ---- #
-Vehicle.track('Dry Mass [kg]', DRY_MASS)
 Vehicle.track('Wet Mass [kg]', WET_MASS)
 Vehicle.track('Wet CG X Body [m]', CG_WET_X)
 Vehicle.track('Wet CG Y Body [m]', CG_WET_Y)
