@@ -1,9 +1,6 @@
 import numpy as np
 from fullflow import *
 
-import CONFIGURATION as CONFIG
-
-
 class Kinetics(Component):
     """Momentum/angular momentum to velocity and angular velocity conversion."""
 
@@ -48,12 +45,15 @@ class Kinetics(Component):
             L += float(flow.value) * r
 
 
-        J = ((h - self.first_moment.previous) / self.dt + L
+        # The closed, stationary initial operating point has no relative flow.
+        J = (
+            (h - self.first_moment.previous) / self.dt + L
             if self.dt > 0
-            else np.asarray(CONFIG.INTERNAL_MOMENTUM_BODY, dtype=float))
+            else np.zeros(3)
+        )
 
-        # Replace with K = self.fluid_angular_momentum() when fluid angular momentum is implemented
-        K = np.asarray(CONFIG.INTERNAL_ANGULAR_MOMENTUM_BODY, dtype=float)
+        # Internal angular momentum is not yet modeled.
+        K = np.zeros(3)
 
         hx = np.array([
             [0.0, -h[2], h[1]],

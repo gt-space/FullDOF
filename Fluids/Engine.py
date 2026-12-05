@@ -7,8 +7,6 @@ from Vehicle import (
     COMBUSTION_STATE,
     OMV_STATE,
     FMV_STATE,
-    OX_TANK_LIQUID_PRESSURE,
-    FUEL_TANK_LIQUID_PRESSURE,
     OX_SYSTEM_MASS_FLOW,
     FUEL_SYSTEM_MASS_FLOW,
     OX_TANK_LIQUID_TEMPERATURE,
@@ -89,16 +87,20 @@ OxManifold = Balance(
     "Ox Injector Manifold",
     Vehicle,
     variable=OX_INJECTOR_MANIFOLD_PRESSURE,
-    function=(OMV_STATE * (OX_SYSTEM_MASS_FLOW - OxInjector.mass_flow)
-                + (1.0 - OMV_STATE) * (OX_INJECTOR_MANIFOLD_PRESSURE - OX_TANK_LIQUID_PRESSURE)),
+    function=(
+        OMV_STATE * (OX_SYSTEM_MASS_FLOW - OxInjector.mass_flow)
+        + (1.0 - OMV_STATE) * (OX_INJECTOR_MANIFOLD_PRESSURE - CHAMBER_PRESSURE)
+    ),
 )
 
 FuelManifold = Balance(
     "Fuel Injector Manifold",
     Vehicle,
     variable=FUEL_INJECTOR_MANIFOLD_PRESSURE,
-    function=(FMV_STATE * (FUEL_SYSTEM_MASS_FLOW - FuelInjector.mass_flow)
-                + (1.0 - FMV_STATE) * (FUEL_INJECTOR_MANIFOLD_PRESSURE - FUEL_TANK_LIQUID_PRESSURE)),
+    function=(
+        FMV_STATE * (FUEL_SYSTEM_MASS_FLOW - FuelInjector.mass_flow)
+        + (1.0 - FMV_STATE) * (FUEL_INJECTOR_MANIFOLD_PRESSURE - CHAMBER_PRESSURE)
+    ),
 )
 
 EFFECTIVE_THROAT_AREA = CONFIG.THROAT_AREA / CONFIG.ETA_CSTAR
@@ -123,7 +125,8 @@ Chamber = Balance(
     variable=CHAMBER_PRESSURE,
     function=(
         COMBUSTION_STATE * (OxInjector.mass_flow + FuelInjector.mass_flow - Nozzle.mass_flow)
-        + (1.0 - COMBUSTION_STATE) * (CHAMBER_PRESSURE - AMBIENT_PRESSURE)),
+        + (1.0 - COMBUSTION_STATE) * (CHAMBER_PRESSURE - AMBIENT_PRESSURE)
+    ),
 )
 
 NOZZLE_EXIT_AREA = CONFIG.THROAT_AREA * CONFIG.EXPANSION_RATIO

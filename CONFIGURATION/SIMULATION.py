@@ -1,5 +1,5 @@
 NAME                    = "Elytra"
-DT                      = 0.1
+DT                      = 0.01
 T_FINAL                 = 26.0
 FILENAME                = 'SixDOF'
 VERBOSE                 = True

@@ -1,5 +1,10 @@
 from scipy.constants import psi, degree
 
+
+# ---- Startup ---- #
+MAIN_VALVE_OPEN_TIME    = 0.1
+
+
 # ---- Bang Bang ----#
 OX_BANG_BANG_STATE      = 0.0
 FUEL_BANG_BANG_STATE    = 0.0
@@ -11,7 +16,6 @@ OX_SWITCH_STATE         = 0.0
 FUEL_SWITCH_STATE       = 0.0
 FUEL_SWITCH_PRESSURE    = 2500.0 * psi
 OX_SWITCH_PRESSURE      = 2500.0 * psi
-
 
 
 # ---- Canards ---- #
