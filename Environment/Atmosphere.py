@@ -19,6 +19,7 @@ Atmosphere = Map.from_hdf5(
     inputs={
         "altitude": ALTITUDE,
     },
+    extrapolate=True
 )
 
 AMBIENT_PRESSURE <<= Atmosphere.pressure

@@ -65,7 +65,7 @@ QUATERNION = StateArray([State(v) for v in (1.0, 0.0, 0.0, 0.0)])
 Q0, Q1, Q2, Q3 = QUATERNION
 
 # ---- Quaternion Derivative [1/s] ---- #
-QUATERNION_RATE = StateArray([State() for _ in range(4)])
+QUATERNION_RATE = StateArray.full((4,), 0.0)
 DQ0, DQ1, DQ2, DQ3 = QUATERNION_RATE
 
 # ---- Body-to-Inertial Rotation ---- #

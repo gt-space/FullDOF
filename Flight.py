@@ -32,6 +32,7 @@ def fly(filename=CONFIG.FILENAME):
         verbose=CONFIG.VERBOSE,
         statistics=CONFIG.STATISTICS,
         jacobian_method=CONFIG.JACOBIAN_METHOD,
+        max_step_retries=0,
     )
 
 

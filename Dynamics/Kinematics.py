@@ -3,6 +3,9 @@ from fullflow import *
 
 
 class Kinematics(Component):
+
+    TRANSIENT_ONLY = True
+    
     def __init__(
         self,
         name: str,
