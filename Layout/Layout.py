@@ -1,10 +1,10 @@
-
 import CONFIGURATION as CONFIG
 
 from Vehicle import (
     Vehicle,
     LAYOUT_MAP,
     WET_MASS,
+    FIRST_MOMENT_BODY,
     COPV_GAS_MASS,
     COPV_GAS_DENSITY,
     OX_TANK_ULLAGE_MASS,
@@ -80,6 +80,7 @@ VehicleInertia = Inertia(
     dry_mass=DRY_MASS,
     dry_inertia=DRY_INERTIA,
     wet_mass=WET_MASS,
+    first_moment=FIRST_MOMENT_BODY,
     cg_wet_body=CG_WET_BODY,
     inertia_about_dry_cg=INERTIA_ABOUT_DRY_CG,
     inertia_about_wet_cg=INERTIA_ABOUT_WET_CG,

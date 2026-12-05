@@ -1,13 +1,19 @@
+import numpy as np
+
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
     POSITION,
     VELOCITY,
     VELOCITY_BODY,
+    ACCELERATION,
+    ACCELERATION_BODY,
+    EFFECTIVE_ACCELERATION_BODY,
     QUATERNION,
     QUATERNION_RATE,
     ROTATION_BODY_TO_INERTIAL,
     ANGULAR_VELOCITY,
+    ANGULAR_ACCELERATION,
     LINEAR_MOMENTUM_BODY,
     ANGULAR_MOMENTUM_DRY_BODY,
     WET_MASS,
@@ -47,7 +53,7 @@ ROTATION_BODY_TO_INERTIAL <<= lambda: (
 )
 
 
-#--- Inertial Forces ---- #
+# ---- Inertial Forces ---- #
 FZ_INERTIAL <<= -WET_MASS * GRAVITY
 
 
@@ -101,6 +107,21 @@ VehicleKinematics = Kinematics(
     velocity_inertial=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
+    acceleration_inertial=ACCELERATION,
+    angular_acceleration=ANGULAR_ACCELERATION,
+)
+
+
+# ---- Body Frame Acceleration ---- #
+ACCELERATION_BODY <<= ROTATION_BODY_TO_INERTIAL.T @ ACCELERATION
+
+
+# ---- Effective Acceleration ---- #
+GRAVITY_INERTIAL = GRAVITY * np.array([0.0, 0.0, -1.0])
+
+EFFECTIVE_ACCELERATION_BODY <<= (
+    ROTATION_BODY_TO_INERTIAL.T @ GRAVITY_INERTIAL
+    - ACCELERATION_BODY
 )
 
 
