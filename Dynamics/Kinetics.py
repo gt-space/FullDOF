@@ -44,7 +44,6 @@ class Kinetics(Component):
             L += float(flow.value) * r
 
 
-        # The closed, stationary initial operating point has no relative flow.
         J = (
             (h - self.first_moment.previous) / self.dt + L
             if self.dt > 0

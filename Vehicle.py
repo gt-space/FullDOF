@@ -159,7 +159,7 @@ INERTIA_ABOUT_DRY_CG = State()
 INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.LIQUID_SETTLING_DIRECTION_BODY])
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in [0.0, 0.0, -1.0]]) # Change later
 
 # ---- Liquid Surface Offsets [m] ---- #
 OX_TANK_SURFACE_OFFSET = State()
@@ -268,11 +268,6 @@ Vehicle.track("Inertial Acceleration Z [m/s2]", ACCELERATION[2])
 Vehicle.track("Body Acceleration X [m/s2]", ACCELERATION_BODY[0])
 Vehicle.track("Body Acceleration Y [m/s2]", ACCELERATION_BODY[1])
 Vehicle.track("Body Acceleration Z [m/s2]", ACCELERATION_BODY[2])
-
-# ---- Effective Acceleration Tracks ---- #
-Vehicle.track("Effective Acceleration X [m/s2]", EFFECTIVE_ACCELERATION_BODY[0])
-Vehicle.track("Effective Acceleration Y [m/s2]", EFFECTIVE_ACCELERATION_BODY[1])
-Vehicle.track("Effective Acceleration Z [m/s2]", EFFECTIVE_ACCELERATION_BODY[2])
 
 # ---- Body Orientation Tracks ---- #
 Vehicle.track("Quaternion Q0", Q0)

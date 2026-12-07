@@ -14,7 +14,7 @@ class FluidDistribution(Component):
         file,
         group: str,
         liquid_volume,
-        settling_direction: StateArray,
+        settling_direction: State | StateArray,
         liquid_first_moment: State = None,
         liquid_inertia: State = None,
         surface_offset: State = None,
