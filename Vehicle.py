@@ -8,28 +8,28 @@ import CONFIGURATION as CONFIG
 
 
 # ============================================================================
-# Network and Geometry
+# Network and Maps
 # ============================================================================
 
 # ---- Network ---- #
 Vehicle = Network(f"{CONFIG.NAME}")
 
-# ---- Vehicle Geometry ---- #
+
+
+
+
+# ---- Layout Map ---- #
 LAYOUT_MAP = fplt.open(CONFIG.LAYOUT_MAP)
 
 COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volume"))
 OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
 FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/total_volume"))
 
-NOZZLE_POSITION_BODY = np.asarray(LAYOUT_MAP.read("ports/nozzle_exit/position_body"), dtype=float)
 
-if NOZZLE_POSITION_BODY.shape != (3,) or not np.all(np.isfinite(NOZZLE_POSITION_BODY)):
-    raise ValueError("Invalid nozzle position in layout map")
 
-if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
-    raise ValueError("Initial nozzle direction must be a unit vector")
+# ---- Fluid Map ---- #
+FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 
-NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BODY])
 
 
 # ============================================================================
@@ -100,6 +100,10 @@ PX_BODY, PY_BODY, PZ_BODY = LINEAR_MOMENTUM_BODY
 # ---- Angular Momentum About Dry CG [kg*m^2/s] ---- #
 ANGULAR_MOMENTUM_DRY_BODY = StateArray.full((3,), 0.0)
 HX_BODY, HY_BODY, HZ_BODY = ANGULAR_MOMENTUM_DRY_BODY
+
+
+# ---- Nozzle Direction: Body Frame ---- #
+NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BODY])
 
 
 # ============================================================================

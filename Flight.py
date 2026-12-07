@@ -1,4 +1,4 @@
-from fullflow import SteadyState, Transient
+from fullflow import Transient
 
 import CONFIGURATION as CONFIG
 from Vehicle import Vehicle
@@ -12,9 +12,12 @@ from Sequences import *
 from Layout import *
 
 
+Solver = Transient(Vehicle)
+
+
 def initialize():
 
-    SteadyState(Vehicle).solve(
+    Solver.initialize(
         verbose=CONFIG.VERBOSE,
         statistics=CONFIG.STATISTICS,
         jacobian_method=CONFIG.JACOBIAN_METHOD,
@@ -25,14 +28,14 @@ def initialize():
 
 def fly(filename=CONFIG.FILENAME):
 
-    return Transient(Vehicle).solve(
+    return Solver.solve(
         dt=CONFIG.DT,
         t_final=CONFIG.T_FINAL,
         filename=filename,
         verbose=CONFIG.VERBOSE,
         statistics=CONFIG.STATISTICS,
         jacobian_method=CONFIG.JACOBIAN_METHOD,
-        max_step_retries=0,
+        history="tracked"
     )
 
 

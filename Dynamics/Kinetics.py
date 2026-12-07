@@ -3,9 +3,6 @@ from fullflow import *
 
 class Kinetics(Component):
     """Momentum/angular momentum to velocity and angular velocity conversion."""
-
-    TRANSIENT_ONLY = True
-
     def __init__(
         self,
         name: str,

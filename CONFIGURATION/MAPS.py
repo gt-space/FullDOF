@@ -7,8 +7,8 @@ FUEL_TANK_GROUP         = "fuel_tank"
 
 
 
-# ---- Fluid Map ---- #
-FLUIDS_MAP              = "Maps/FLUID_MAPS.h5"
+# ---- Fluids Map ---- #
+FLUIDS_MAP              = "Maps/FLUIDS_MAP.h5"
 
 COMBUSTION_GROUP        = "chamber"
 OXIDIZER_GROUP          = "oxygen"

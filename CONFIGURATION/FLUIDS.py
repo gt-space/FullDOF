@@ -1,14 +1,5 @@
 from scipy.constants import inch, psi, lbf, liter
 
-# ---- Maps ---- #
-FLUIDS_MAP              = "Maps/FLUID_MAPS.h5"
-
-COMBUSTION_GROUP        = "chamber"
-OXIDIZER_GROUP          = "oxygen"
-FUEL_GROUP              = "fuel"
-PRESSURANT_GROUP        = "pressurant"
-
-
 
 # ---- Fluids ---- #
 PRESSURANT              = 'GN2'
@@ -26,7 +17,7 @@ FUEL_TANK_PRESSURE      = 361.69760468420475 * psi
 OX_COLLAPSE_FACTOR      = 1.0
 FUEL_COLLAPSE_FACTOR    = 1.0
 
-OX_LOW_FLOW_AREA        = 0.010647 * inch**2
+OX_LO_FLOW_AREA        = 0.010647 * inch**2
 FUEL_LO_FLOW_AREA       = 0.005271 * inch**2
 
 OX_HI_FLOW_AREA         = 0.019545 * inch**2

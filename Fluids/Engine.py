@@ -4,6 +4,7 @@ from fullflow import *
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    FLUIDS_MAP,
     COMBUSTION_STATE,
     OMV_STATE,
     FMV_STATE,
@@ -28,17 +29,33 @@ from Vehicle import (
 ManifoldOx = Map.from_hdf5(
     "Manifold Ox", Vehicle, CONFIG.FLUIDS_MAP,
     group=CONFIG.OXIDIZER_GROUP,
-    inputs={"pressure": OX_INJECTOR_MANIFOLD_PRESSURE, "temperature": OX_TANK_LIQUID_TEMPERATURE},
+    inputs={
+        "pressure": (
+            OMV_STATE * OX_INJECTOR_MANIFOLD_PRESSURE
+            + (1.0 - OMV_STATE) * CONFIG.AMBIENT_PRESSURE
+        ),
+        "temperature": OX_TANK_LIQUID_TEMPERATURE,
+    },
 )
 
 ManifoldFuel = Map.from_hdf5(
     "Manifold Fuel", Vehicle, CONFIG.FLUIDS_MAP,
     group=CONFIG.FUEL_GROUP,
-    inputs={"pressure": FUEL_INJECTOR_MANIFOLD_PRESSURE, "temperature": FUEL_TANK_LIQUID_TEMPERATURE},
+    inputs={
+        "pressure": (
+            FMV_STATE * FUEL_INJECTOR_MANIFOLD_PRESSURE
+            + (1.0 - FMV_STATE) * CONFIG.AMBIENT_PRESSURE
+        ),
+        "temperature": FUEL_TANK_LIQUID_TEMPERATURE,
+    },
 )
 
-MAP_PC = CHAMBER_PRESSURE.clip(14 * psi, 500 * psi)
-MAP_MR = MIXTURE_RATIO.clip(0.5, 4.0)
+
+chamber_pressure_data = FLUIDS_MAP.read(f"{CONFIG.COMBUSTION_GROUP}/axes/chamber_pressure")
+mixture_ratio_data = FLUIDS_MAP.read(f"{CONFIG.COMBUSTION_GROUP}/axes/mixture_ratio")
+
+MAP_PC = CHAMBER_PRESSURE.clip(chamber_pressure_data.min(), chamber_pressure_data.max())
+MAP_MR = MIXTURE_RATIO.clip(mixture_ratio_data.min(), mixture_ratio_data.max())
 
 ChamberGas = Map.from_hdf5(
     "Combustion Chamber Gas",

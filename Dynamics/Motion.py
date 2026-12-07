@@ -3,6 +3,7 @@ import numpy as np
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    LAYOUT_MAP,
     POSITION,
     VELOCITY,
     VELOCITY_BODY,
@@ -28,7 +29,6 @@ from Vehicle import (
     THRUST,
     GRAVITY,
     NOZZLE_MASS_FLOW,
-    NOZZLE_POSITION_BODY,
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
     AIR_RELATIVE_VELOCITY_INERTIAL,
@@ -40,6 +40,18 @@ from .Frames import (
     quaternion_to_rotation_matrix,
     quaternion_from_rail,
 )
+
+
+
+# ---- Ports ---- #
+NOZZLE_POSITION_BODY = np.asarray(LAYOUT_MAP.read("ports/nozzle_exit/position_body"), dtype=float)
+
+if NOZZLE_POSITION_BODY.shape != (3,) or not np.all(np.isfinite(NOZZLE_POSITION_BODY)):
+    raise ValueError("Invalid nozzle position in layout map")
+
+if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
+    raise ValueError("Initial nozzle direction must be a unit vector")
+
 
 
 
@@ -83,6 +95,8 @@ SUPPORT_MOMENT_BODY = -GROUND_SUPPORT_ACTIVE * APPLIED_MOMENT_BODY
 
 FORCE_BODY <<= APPLIED_FORCE_BODY + SUPPORT_FORCE_BODY
 MOMENT_BODY <<= APPLIED_MOMENT_BODY + SUPPORT_MOMENT_BODY
+
+
 
 
 # ---- Momentum ---- #
