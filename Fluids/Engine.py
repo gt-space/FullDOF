@@ -1,5 +1,10 @@
-from scipy.constants import psi
-from fullflow import *
+from fullflow import (
+    Balance,
+    DischargeCoefficient,
+    IsentropicNozzle,
+    Map,
+    State,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (

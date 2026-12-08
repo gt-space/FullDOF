@@ -1,6 +1,12 @@
-from scipy.constants import liter
+from scipy.constants import (
+    liter,
+)
 import fullplot as fplt
-from fullflow import *
+from fullflow import (
+    Sensor,
+    Sequence,
+    State,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (

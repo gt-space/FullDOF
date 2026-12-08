@@ -1,6 +1,10 @@
-
 import numpy as np
-from fullflow import Component, Network, State, StateArray
+from fullflow import (
+    Component,
+    Network,
+    State,
+    StateArray,
+)
 
 
 
@@ -53,10 +57,10 @@ class FluidDistribution(Component):
         n = direction / norm
 
         if volume == 0.0:
-            first, inertia, surface = np.zeros(3), np.zeros((3, 3)), 0.0
 
-        elif volume == self.total_volume:
-            first, inertia, surface = self.total_first_moment.copy(), self.total_inertia.copy(), 0.0
+            first = np.zeros(3)
+            inertia = np.zeros((3, 3))
+            surface = np.inf
 
         else:
 
@@ -74,15 +78,17 @@ class FluidDistribution(Component):
 
             v, q, T, offsets = self._cache
 
-            index = max(1, min(np.searchsorted(v, volume, side="left"), len(offsets)))
-            lo = index - 1
-
-            fraction = np.clip((volume - v[lo]) / (v[index] - v[lo]), 0.0, 1.0)
-
-            first = q[lo] + fraction * (q[index] - q[lo])
-            inertia = T[lo] + fraction * (T[index] - T[lo])
-
-            surface = float(offsets[lo])
+            if volume == self.total_volume:
+                first = self.total_first_moment.copy()
+                inertia = self.total_inertia.copy()
+                surface = float(offsets[-1])
+            else:
+                index = max(1, min(np.searchsorted(v, volume, side="left"), len(offsets)))
+                lo = index - 1
+                fraction = np.clip((volume - v[lo]) / (v[index] - v[lo]), 0.0, 1.0,)
+                first = q[lo] + fraction * (q[index] - q[lo])
+                inertia = T[lo] + fraction * (T[index] - T[lo])
+                surface = float(np.interp(volume, 0.5 * (v[:-1] + v[1:]), offsets))
 
         self.liquid_first_moment.value = first
         self.liquid_inertia.value = inertia

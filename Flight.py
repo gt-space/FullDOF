@@ -1,4 +1,6 @@
-from fullflow import Transient
+from fullflow import (
+    Transient,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import Vehicle

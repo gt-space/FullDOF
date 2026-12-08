@@ -14,7 +14,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
-from scipy.constants import Boltzmann
+from scipy.constants import (
+    Boltzmann,
+)
 import fullplot as fplt
 
 import CONFIGURATION as CONFIG

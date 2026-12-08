@@ -1,4 +1,6 @@
-from fullflow import *
+from fullflow import (
+    Map,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (

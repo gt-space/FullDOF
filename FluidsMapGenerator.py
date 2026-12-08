@@ -1,4 +1,6 @@
-from scipy.constants import psi
+from scipy.constants import (
+    psi,
+)
 import fullplot as fplt
 from thermoprop import Fluid, Propellant, Reactants, Equilibrium
 

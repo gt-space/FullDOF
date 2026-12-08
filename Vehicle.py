@@ -1,8 +1,19 @@
 import numpy as np
-from scipy.constants import psi, liter, lbf, kilo, foot, degree
+from scipy.constants import (
+    psi,
+    liter,
+    lbf,
+    kilo,
+    foot,
+    degree,
+)
 
 import fullplot as fplt
-from fullflow import Network, State, StateArray
+from fullflow import (
+    Network,
+    State,
+    StateArray,
+)
 
 import CONFIGURATION as CONFIG
 
@@ -162,8 +173,8 @@ INERTIA_ABOUT_WET_CG = State()
 LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in [0.0, 0.0, -1.0]]) # Change later
 
 # ---- Liquid Surface Offsets [m] ---- #
-OX_TANK_SURFACE_OFFSET = State()
-FUEL_TANK_SURFACE_OFFSET = State()
+OX_TANK_SURFACE_OFFSET = State() # change later
+FUEL_TANK_SURFACE_OFFSET = State() # change later
 
 
 # ============================================================================
@@ -204,6 +215,10 @@ FUEL_TANK_LIQUID_TEMPERATURE = State(CONFIG.FUEL_TANK_TEMPERATURE)  # constant
 
 OX_TANK_LIQUID_VOLUME = State(CONFIG.OX_TANK_LIQUID_VOLUME)
 FUEL_TANK_LIQUID_VOLUME = State(CONFIG.FUEL_TANK_LIQUID_VOLUME)
+
+# Tank Head Pressures 
+OX_TANK_HEAD_PRESSURE = State()
+FUEL_TANK_HEAD_PRESSURE = State()
 
 # Phase Masses and Densities
 OX_TANK_ULLAGE_MASS = State()
@@ -327,12 +342,14 @@ Vehicle.track("Fuel Relief State", FUEL_RELIEF_STATE)
 
 # ---- Oxidizer Tank Tracks ---- #
 Vehicle.track("Ox Tank Pressure [psia]", OX_ULLAGE_PRESSURE / psi)
+Vehicle.track("Ox Tank Head Pressure [psid]", OX_TANK_HEAD_PRESSURE / psi)
 Vehicle.track("Ox Ullage Temperature [K]", OX_ULLAGE_TEMPERATURE)
 Vehicle.track("Ox Tank Mass [kg]", OX_TANK_LIQUID_MASS)
 Vehicle.track("Ox Liquid Volume [L]", OX_TANK_LIQUID_VOLUME / liter)
 
 # ---- Fuel Tank Tracks ---- #
 Vehicle.track("Fuel Tank Pressure [psia]", FUEL_ULLAGE_PRESSURE / psi)
+Vehicle.track("Fuel Tank Head Pressure [psid]", FUEL_TANK_HEAD_PRESSURE / psi)
 Vehicle.track("Fuel Ullage Temperature [K]", FUEL_ULLAGE_TEMPERATURE)
 Vehicle.track("Fuel Tank Mass [kg]", FUEL_TANK_LIQUID_MASS)
 Vehicle.track("Fuel Liquid Volume [L]", FUEL_TANK_LIQUID_VOLUME / liter)

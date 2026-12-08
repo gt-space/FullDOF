@@ -1,4 +1,8 @@
-from scipy.constants import inch, psi, lbf, liter
+from scipy.constants import (
+    inch,
+    psi,
+    lbf,
+)
 
 
 # ---- Fluids ---- #
@@ -47,8 +51,8 @@ FUEL_TANK_TEMPERATURE   = 298.15
 OX_ULLAGE_TEMPERATURE   = 293.0
 FUEL_ULLAGE_TEMPERATURE = 298.15
 
-OX_SHUTDOWN_VOLUME      = 0.5 * liter
-FUEL_SHUTDOWN_VOLUME    = 0.5 * liter
+OX_TANK_OUTLET_POSITION_BODY    = [0.0, 0.0, -1.4602379482489158]
+FUEL_TANK_OUTLET_POSITION_BODY  = [0.0, 0.0, -3.6619383596424395]
 
 OX_SYSTEM_CDA           = 0.664744509 * inch**2
 FUEL_SYSTEM_CDA         = 0.276636949 * inch**2
@@ -65,3 +69,5 @@ THRUST                  = 5885.159027157791 * lbf
 
 ETA_CSTAR               = 0.90
 ETA_CF                  = 0.95
+
+NOZZLE_DIRECTION_BODY   = [0.0, 0.0, 1.0]

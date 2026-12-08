@@ -1,4 +1,6 @@
-from fullflow import *
+from fullflow import (
+    Sequence,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (

@@ -1,8 +1,17 @@
-from scipy.constants import psi, degree
+from scipy.constants import (
+    psi,
+    degree,
+    liter,
+)
 
 
 # ---- Startup ---- #
 MAIN_VALVE_OPEN_TIME    = 0.1
+
+
+# ---- Shutdown ---- #
+OX_SHUTDOWN_VOLUME      = 0.5 * liter
+FUEL_SHUTDOWN_VOLUME    = 0.5 * liter
 
 
 # ---- Bang Bang ----#

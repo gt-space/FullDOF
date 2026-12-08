@@ -1,5 +1,10 @@
 import numpy as np
-from fullflow import Component, Network, State, StateArray
+from fullflow import (
+    Component,
+    Network,
+    State,
+    StateArray,
+)
 
 
 

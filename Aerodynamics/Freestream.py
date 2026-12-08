@@ -1,5 +1,10 @@
 import numpy as np
-from fullflow import *
+from fullflow import (
+    Component,
+    Network,
+    State,
+    StateArray,
+)
 
 
 class Freestream(Component):

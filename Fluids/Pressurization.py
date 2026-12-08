@@ -1,5 +1,10 @@
 import fullplot as fplt
-from fullflow import *
+from fullflow import (
+    CompressibleOrifice,
+    Map,
+    State,
+    Volume,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
