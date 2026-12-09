@@ -107,6 +107,8 @@ VehicleMomentum = Kinetics(
     moment=MOMENT_BODY,
     velocity=VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
+    acceleration=ACCELERATION_BODY,
+    angular_acceleration=ANGULAR_ACCELERATION,
     ports=[
         (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # eventually add relief valves / RCS
     ],
@@ -125,13 +127,11 @@ VehicleKinematics = Kinematics(
     velocity_inertial=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
-    acceleration_inertial=ACCELERATION,
-    angular_acceleration=ANGULAR_ACCELERATION,
 )
 
 
 # ---- Acceleration ---- #
-ACCELERATION_BODY <<= ROTATION_BODY_TO_INERTIAL.T @ ACCELERATION
+ACCELERATION <<= ROTATION_BODY_TO_INERTIAL @ ACCELERATION_BODY
 EFFECTIVE_ACCELERATION_BODY <<= GRAVITY_BODY - ACCELERATION_BODY
 
 

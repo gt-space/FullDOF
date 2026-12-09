@@ -7,7 +7,23 @@ from fullflow import (
 )
 
 class Kinetics(Component):
-    """Momentum/angular momentum to velocity and angular velocity conversion."""
+    """Momentum/angular momentum to velocity and angular velocity conversion.
+
+    Momenta are in body axes, about the body origin, relative to the inertial
+    frame.
+
+    Accelerations come from the momentum rates, not from differencing
+    velocities: differentiating P = m v + w x h + J and H = h x v + I w in
+    body axes gives
+
+        A [dv/dt; dw/dt] = [dP/dt - (dm/dt) v - w x dh/dt - dJ/dt;
+                            dH/dt - dh/dt x v - (dI/dt) w]
+
+    with the same matrix A as the velocity solve. dm/dt is exact (minus the
+    port flows). dh/dt and dI/dt are differenced over the step; they are small
+    corrections, held at their last values when the solver re-solves with
+    dt = 0. dJ/dt (unsteady internal flow) is neglected.
+    """
     def __init__(
         self,
         name: str,
@@ -21,6 +37,8 @@ class Kinetics(Component):
         moment: StateArray,
         velocity: StateArray,
         angular_velocity: StateArray,
+        acceleration: StateArray,
+        angular_acceleration: StateArray,
         ports: list,
     ):
         self.setup()
@@ -43,17 +61,24 @@ class Kinetics(Component):
         P = self.linear_momentum.value
         H = self.angular_momentum.value
         L = np.zeros(3)
+        mass_outflow = 0.0
 
         for flow, position, *moving in self.ports:
             r = np.asarray(position.value if hasattr(position, "value") else position, dtype=float)
             L += float(flow.value) * r
+            mass_outflow += float(flow.value)
 
+        # dh/dt and dI/dt need a step to difference over. When the solver
+        # re-solves with dt = 0 (initialization and discrete events), reuse the
+        # last differenced values. L is exact either way and must stay in J:
+        # dropping it leaves an unbalanced m_dot r x v term in the moment.
+        if self.dt > 0:
+            self._h_dot = (h - np.asarray(self.first_moment.previous)) / self.dt
+            self._I_dot = (I - np.asarray(self.inertia.previous)) / self.dt
 
-        J = (
-            (h - self.first_moment.previous) / self.dt + L
-            if self.dt > 0
-            else np.zeros(3)
-        )
+        h_dot = getattr(self, "_h_dot", np.zeros(3))
+        I_dot = getattr(self, "_I_dot", np.zeros((3, 3)))
+        J = h_dot + L
 
         # Internal angular momentum is not yet modeled.
         K = np.zeros(3)
@@ -104,6 +129,26 @@ class Kinetics(Component):
             - np.cross(v, P)
             - angular_flux
         )
+
+        # ---- Accelerations From the Momentum Rates ---- #
+        P_dot = np.asarray(self.linear_rate.value, dtype=float)
+        H_dot = np.asarray(self.angular_rate.value, dtype=float)
+        m_dot = -mass_outflow
+
+        v_dot, omega_dot = np.split(
+            np.linalg.solve(
+                A,
+                np.r_[
+                    P_dot - m_dot * v - np.cross(omega, h_dot),
+                    H_dot - np.cross(h_dot, v) - I_dot @ omega,
+                ],
+            ),
+            2,
+        )
+
+        # Inertial acceleration of the body origin, in body axes.
+        self.acceleration.value = v_dot + np.cross(omega, v)
+        self.angular_acceleration.value = omega_dot
 
     @property
     def dynamics(self):
