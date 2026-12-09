@@ -29,6 +29,12 @@ AMBIENT_PRESSURE        = 101325
 ATMOSPHERE_MAX_ALTITUDE = 200000.0
 ATMOSPHERE_RESOLUTION   = 100.0
 
+ATMOSPHERE_CLIMATOLOGY  = "blackrock_merra2"   # openatm site climatology (None: NRLMSIS alone)
+ATMOSPHERE_ROUGHNESS    = 0.0005               # ground roughness length [m]; playa ~0.0005, desert scrub ~0.03
+ATMOSPHERE_WINDS        = True                 # fly through the map's winds (False: still air)
+ATMOSPHERE_REALIZATIONS = 0                    # dispersed atmospheres written after the mean
+ATMOSPHERE_SEED         = 0                    # master seed of the dispersed atmospheres
+
 F107  = 150.0
 F107A = 150.0
 AP    = 4.0
