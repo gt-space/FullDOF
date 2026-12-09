@@ -105,7 +105,8 @@ def load_geometry(file, group):
 
     version = int(file.read("schema_version"))
 
-    if version != 2:
+    # Version 3: body +X toward the nose. Version 2 maps (+Z toward the nose) are refused.
+    if version != 3:
         raise ValueError(f"Unsupported layout map version: {version}")
 
     path = f"containers/{group}"

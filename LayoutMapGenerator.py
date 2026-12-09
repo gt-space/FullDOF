@@ -1,7 +1,8 @@
 """Generate the Elytra 3D layout map.
 
 The generator is vehicle-specific; the HDF5 schema is shared by all vehicles.
-The body origin is the dry CG, with +Z toward the nose.
+The body origin is the dry CG, with +X toward the nose (the roll axis);
++Y and +Z are lateral, right-handed.
 Geometric fluid moments are about the fixed dry-CG origin.
 
 Run: python LayoutMapGenerator.py
@@ -27,9 +28,9 @@ GAUSS_POINTS, GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
 # ---- Dry Vehicle Inertia: Dry CG [kg*m^2] ---- #
 DRY_INERTIA_DRY_CG = np.array([
-    [1950.3444055895884, 0.0, 0.0],
+    [4.158555075609413, 0.0, 0.0],
     [0.0, 1950.3444055895884, 0.0],
-    [0.0, 0.0, 4.158555075609413],
+    [0.0, 0.0, 1950.3444055895884],
 ])
 
 
@@ -129,7 +130,7 @@ def spatial_fluid_geometry(
 
     r2 = ellipsoid_outer_radius_squared(s, start, length, head, radius)
     available = np.maximum(r2 - passage**2, 0.0)
-    z = dry_station - s
+    x = dry_station - s  # axial body coordinate, +X toward the nose
     weights = 0.5 * width[:, None] * GAUSS_WEIGHTS[None, :]
 
     radial = np.linspace(0.0, 1.0, radial_bins + 1)
@@ -151,41 +152,42 @@ def spatial_fluid_geometry(
     R2 = np.sum(w * d2, axis=-1)
     R3 = np.sum(w * d3, axis=-1)
     R4 = np.sum(w * d4, axis=-1)
-    ZR2 = np.sum(w * z[:, None, :] * d2, axis=-1)
-    Z2R2 = np.sum(w * z[:, None, :]**2 * d2, axis=-1)
-    ZR3 = np.sum(w * z[:, None, :] * d3, axis=-1)
+    XR2 = np.sum(w * x[:, None, :] * d2, axis=-1)
+    X2R2 = np.sum(w * x[:, None, :]**2 * d2, axis=-1)
+    XR3 = np.sum(w * x[:, None, :] * d3, axis=-1)
 
+    # Angular sectors in the lateral plane: y = r cos(theta), z = r sin(theta)
     theta = np.linspace(0.0, 2 * np.pi, angular_bins + 1)
     a, b = theta[:-1], theta[1:]
 
     area = (b - a) / 2
-    cx = (np.sin(b) - np.sin(a)) / 3
-    cy = (np.cos(a) - np.cos(b)) / 3
-    xx = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    yy = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    xy = (np.sin(b)**2 - np.sin(a)**2) / 8
+    cy = (np.sin(b) - np.sin(a)) / 3
+    cz = (np.cos(a) - np.cos(b)) / 3
+    yy = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    zz = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    yz = (np.sin(b)**2 - np.sin(a)**2) / 8
 
     volume = R2[:, :, None] * area
 
     first = np.empty(volume.shape + (3,))
-    first[..., 0] = R3[:, :, None] * cx
+    first[..., 0] = XR2[:, :, None] * area
     first[..., 1] = R3[:, :, None] * cy
-    first[..., 2] = ZR2[:, :, None] * area
+    first[..., 2] = R3[:, :, None] * cz
 
     inertia = np.zeros(volume.shape + (3, 3))
 
-    inertia[..., 0, 0] = (
-        R4[:, :, None] * yy
-        + Z2R2[:, :, None] * area
-    )
+    inertia[..., 0, 0] = R4[:, :, None] * (yy + zz)
     inertia[..., 1, 1] = (
-        R4[:, :, None] * xx
-        + Z2R2[:, :, None] * area
+        R4[:, :, None] * zz
+        + X2R2[:, :, None] * area
     )
-    inertia[..., 2, 2] = R4[:, :, None] * (xx + yy)
-    inertia[..., 0, 1] = inertia[..., 1, 0] = -R4[:, :, None] * xy
-    inertia[..., 0, 2] = inertia[..., 2, 0] = -ZR3[:, :, None] * cx
-    inertia[..., 1, 2] = inertia[..., 2, 1] = -ZR3[:, :, None] * cy
+    inertia[..., 2, 2] = (
+        R4[:, :, None] * yy
+        + X2R2[:, :, None] * area
+    )
+    inertia[..., 1, 2] = inertia[..., 2, 1] = -R4[:, :, None] * yz
+    inertia[..., 0, 1] = inertia[..., 1, 0] = -XR3[:, :, None] * cy
+    inertia[..., 0, 2] = inertia[..., 2, 0] = -XR3[:, :, None] * cz
 
     volume = volume.reshape(-1)
     first = first.reshape(-1, 3)
@@ -566,9 +568,9 @@ def build_geometry(cfg):
     ports = {
         "nozzle_exit": {
             "position_body": [
-                0.0,
-                0.0,
                 dry_station - float(engine_edges[-1]),
+                0.0,
+                0.0,
             ],
         },
     }
@@ -593,16 +595,16 @@ def write_map(
 
     with h5py.File(output, "w") as file:
 
-        file.attrs["schema_version"] = 2
+        file.attrs["schema_version"] = 3
         file.attrs["reference_frame"] = "body"
         file.attrs["reference_origin"] = "dry_center_of_gravity"
-        file.attrs["axis_convention"] = "+Z toward nose, right-handed XYZ"
+        file.attrs["axis_convention"] = "+X toward nose (roll axis), right-handed XYZ"
         file.attrs["position_units"] = "m"
         file.attrs["dry_inertia_reference"] = "dry CG, body axes"
         file.attrs["source_config"] = source.name
         file.attrs["fill_model"] = "3D cell moments; runtime-selected settling direction"
 
-        file.create_dataset("schema_version", data=2)
+        file.create_dataset("schema_version", data=3)
 
         # ---- Vehicle ---- #
         vehicle = file.create_group("vehicle")

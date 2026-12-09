@@ -9,7 +9,6 @@ from Vehicle import (
     AMBIENT_PRESSURE,
     AMBIENT_TEMPERATURE,
     AMBIENT_DENSITY,
-    GRAVITY,
 )
 
 
@@ -27,4 +26,7 @@ Atmosphere = Map.from_hdf5(
 AMBIENT_PRESSURE <<= Atmosphere.pressure
 AMBIENT_TEMPERATURE <<= Atmosphere.temperature
 AMBIENT_DENSITY <<= Atmosphere.density
-GRAVITY <<= Atmosphere.gravity
+
+# The map's gravity output is WGS84 normal gravity, which already includes the
+# centrifugal term. The ECI equations of motion need gravitation alone, so
+# gravity comes from Environment/Earth.py instead.

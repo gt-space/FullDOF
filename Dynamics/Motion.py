@@ -1,6 +1,7 @@
 import numpy as np
 
 import CONFIGURATION as CONFIG
+from Environment import WGS84
 from Vehicle import (
     Vehicle,
     LAYOUT_MAP,
@@ -13,6 +14,9 @@ from Vehicle import (
     QUATERNION,
     QUATERNION_RATE,
     ROTATION_BODY_TO_INERTIAL,
+    ROTATION_ENU_TO_INERTIAL,
+    NOSE_DIRECTION_ENU,
+    NOSE_ELEVATION,
     ANGULAR_VELOCITY,
     ANGULAR_ACCELERATION,
     LINEAR_MOMENTUM_BODY,
@@ -26,7 +30,7 @@ from Vehicle import (
     FORCE_INERTIAL,
     MOMENT_BODY,
     THRUST,
-    GRAVITY,
+    GRAVITY_INERTIAL,
     NOZZLE_MASS_FLOW,
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
@@ -55,10 +59,21 @@ if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
 
 
 
+# ---- Initial Position: On the Pad (ECI = ECEF at Launch) ---- #
+PAD_POSITION_INERTIAL = WGS84.geodetic_to_ecef(
+    np.deg2rad(CONFIG.LATITUDE),
+    np.deg2rad(CONFIG.LONGITUDE),
+    CONFIG.ELEVATION,
+)
+POSITION.value = PAD_POSITION_INERTIAL
+
+
 # ---- Initial Orientation ---- #
 QUATERNION.value = quaternion_from_rail(
     CONFIG.RAIL_INCLINATION,
     CONFIG.RAIL_HEADING,
+    CONFIG.LATITUDE,
+    CONFIG.LONGITUDE,
 )
 
 ROTATION_BODY_TO_INERTIAL <<= lambda: (
@@ -66,8 +81,15 @@ ROTATION_BODY_TO_INERTIAL <<= lambda: (
 )
 
 
+# ---- Nose Direction ---- #
+NOSE_DIRECTION_ENU <<= (
+    ROTATION_ENU_TO_INERTIAL.T
+    @ (ROTATION_BODY_TO_INERTIAL @ np.array([1.0, 0.0, 0.0]))
+)
+NOSE_ELEVATION <<= lambda: np.arcsin(np.clip(NOSE_DIRECTION_ENU.value[2], -1.0, 1.0))
+
+
 # ---- Gravity ---- #
-GRAVITY_INERTIAL = GRAVITY * np.array([0.0, 0.0, -1.0])
 GRAVITY_BODY = ROTATION_BODY_TO_INERTIAL.T @ GRAVITY_INERTIAL
 
 FORCE_INERTIAL <<= WET_MASS * GRAVITY_INERTIAL
@@ -87,9 +109,10 @@ APPLIED_MOMENT_BODY = (
 )
 
 
-# ---- Temporary Stationary Support ---- #
-FORCE_BODY <<= (1.0 - GROUND_SUPPORT_ACTIVE) * APPLIED_FORCE_BODY
-MOMENT_BODY <<= (1.0 - GROUND_SUPPORT_ACTIVE) * APPLIED_MOMENT_BODY
+# ---- Body Loads ---- #
+# While GROUND_SUPPORT_ACTIVE is 1, Kinetics holds the vehicle on the pad.
+FORCE_BODY <<= APPLIED_FORCE_BODY
+MOMENT_BODY <<= APPLIED_MOMENT_BODY
 
 
 
@@ -107,6 +130,7 @@ VehicleMomentum = Kinetics(
     moment=MOMENT_BODY,
     velocity=VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
+    held=GROUND_SUPPORT_ACTIVE,
     ports=[
         (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # eventually add relief valves / RCS
     ],
@@ -144,3 +168,27 @@ AIR_RELATIVE_VELOCITY_BODY <<= (
     ROTATION_BODY_TO_INERTIAL.T
     @ AIR_RELATIVE_VELOCITY_INERTIAL
 )
+
+
+
+# ---- Initial Momentum: Turning With the Earth on the Pad ---- #
+def set_initial_momentum():
+    """Set the body momenta of a vehicle at rest on the pad.
+
+    "At rest" means moving with the Earth: inertial velocity omega x r and
+    angular velocity omega. The momenta depend on the mass properties, so call
+    this after the solver has resolved them, then initialize again.
+    """
+    rotation = ROTATION_BODY_TO_INERTIAL.value
+    r = np.asarray(POSITION.value, dtype=float)
+
+    v = rotation.T @ np.cross(WGS84.ANGULAR_VELOCITY, r)
+    w = rotation.T @ WGS84.ANGULAR_VELOCITY
+
+    m = float(WET_MASS.value)
+    h = np.asarray(FIRST_MOMENT_BODY.value, dtype=float)
+    inertia = np.asarray(INERTIA_ABOUT_DRY_CG.value, dtype=float)
+
+    # Inverse of the velocity solve in Kinetics.
+    LINEAR_MOMENTUM_BODY.value = m * v + np.cross(w, h)
+    ANGULAR_MOMENTUM_DRY_BODY.value = np.cross(h, v) + inertia @ w

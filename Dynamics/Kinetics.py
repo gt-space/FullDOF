@@ -7,7 +7,13 @@ from fullflow import (
 )
 
 class Kinetics(Component):
-    """Momentum/angular momentum to velocity and angular velocity conversion."""
+    """Momentum/angular momentum to velocity and angular velocity conversion.
+
+    Momenta are in body axes, about the body origin, relative to the inertial
+    frame. While `held` is 1 the support provides whatever reactions keep the
+    momenta constant, so a vehicle that starts turning with the Earth keeps
+    turning with it.
+    """
     def __init__(
         self,
         name: str,
@@ -21,6 +27,7 @@ class Kinetics(Component):
         moment: StateArray,
         velocity: StateArray,
         angular_velocity: StateArray,
+        held: State,
         ports: list,
     ):
         self.setup()
@@ -92,13 +99,15 @@ class Kinetics(Component):
             linear_flux += mu * outlet_velocity
             angular_flux += mu * np.cross(r, outlet_velocity)
 
-        self.linear_rate.value = (
+        free = 1.0 - float(self.held.value)
+
+        self.linear_rate.value = free * (
             self.force.value
             - np.cross(omega, P)
             - linear_flux
         )
 
-        self.angular_rate.value = (
+        self.angular_rate.value = free * (
             self.moment.value
             - np.cross(omega, H)
             - np.cross(v, P)

@@ -1,7 +1,7 @@
 # ---- Launch Location ---- #
-LATITUDE                = 40.869075
-LONGITUDE               = -119.113158
-ELEVATION               = 1191.0
+LATITUDE                = 40.869075     # geodetic [deg]
+LONGITUDE               = -119.113158   # [deg], east positive
+ELEVATION               = 1191.0        # pad height [m], treated as WGS84 ellipsoidal height
 
 
 
@@ -18,8 +18,8 @@ SECOND                  = 0
 
 # ---- Launch Rail ---- #
 RAIL_LENGTH             = 15.0
-RAIL_INCLINATION        = 90.0
-RAIL_HEADING            = 0.0
+RAIL_INCLINATION        = 90.0          # above the horizon [deg]; 90 is vertical
+RAIL_HEADING            = 0.0           # compass heading of the tilt [deg], clockwise from true north
 
 
 

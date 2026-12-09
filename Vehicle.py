@@ -46,15 +46,21 @@ FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 # ============================================================================
 # Dynamics
 # ============================================================================
+#
+# Inertial frame: ECI. Origin at Earth's centre, +Z along the spin axis,
+# +X through the prime meridian at launch (t = 0). See Environment/WGS84.py.
+#
+# Body frame: origin at the dry CG. +X out of the nose (roll axis); +Y and +Z
+# lateral, right-handed. On the rail, +Y is horizontal and 90 deg clockwise
+# from the rail heading and +Z points downrange and down. In other words, the
+# body starts at yaw = rail heading, pitch = rail inclination, roll = 0 from
+# local North-East-Down.
 
-# ---- Inertial Frame: Position [m] ---- #
+# ---- Inertial Frame (ECI): Position [m] ---- #
 POSITION = StateArray.full((3,), 0.0)
-X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
+X, Y, Z = POSITION
 
-ALTITUDE = State()
-ALTITUDE <<= Z
-
-# ---- Inertial Frame: Velocity [m/s] ---- #
+# ---- Inertial Frame (ECI): Velocity [m/s] ---- #
 VELOCITY = StateArray.full((3,), 0.0)
 VX, VY, VZ = VELOCITY
 
@@ -71,7 +77,7 @@ ACCELERATION_BODY = StateArray.full((3,), 0.0)
 # ---- Body Frame: Effective Acceleration [m/s^2] ---- #
 EFFECTIVE_ACCELERATION_BODY = StateArray.full((3,), 0.0)
 
-# ---- Body Orientation ---- #
+# ---- Body Orientation: Body to ECI, Scalar First ---- #
 QUATERNION = StateArray([State(v) for v in (1.0, 0.0, 0.0, 0.0)])
 Q0, Q1, Q2, Q3 = QUATERNION
 
@@ -82,7 +88,11 @@ DQ0, DQ1, DQ2, DQ3 = QUATERNION_RATE
 # ---- Body-to-Inertial Rotation ---- #
 ROTATION_BODY_TO_INERTIAL = State(np.eye(3))
 
-# ---- Body Frame: Angular Velocity [rad/s] ---- #
+# ---- Nose (Body +X) in Local East-North-Up ---- #
+NOSE_DIRECTION_ENU = StateArray.full((3,), 0.0)
+NOSE_ELEVATION = State()
+
+# ---- Body Frame: Angular Velocity Relative to ECI [rad/s] ---- #
 ANGULAR_VELOCITY = StateArray.full((3,), 0.0)
 WX, WY, WZ = ANGULAR_VELOCITY
 
@@ -118,17 +128,41 @@ NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BO
 
 
 # ============================================================================
-# Environment and Aerodynamics
+# Earth, Environment and Aerodynamics
 # ============================================================================
+
+# ---- Earth-Fixed Frame (ECEF) ---- #
+ROTATION_ECEF_TO_INERTIAL = State(np.eye(3))
+POSITION_ECEF = StateArray.full((3,), 0.0)
+
+# ---- Geodetic Position: WGS84 [rad, rad, m] ---- #
+GEODETIC_LATITUDE = State()
+GEODETIC_LONGITUDE = State()
+GEODETIC_HEIGHT = State()
+
+# ---- Altitude Above the Launch Pad [m] ---- #
+ALTITUDE = State()
+
+# ---- Local East-North-Up Frame Below the Vehicle ---- #
+ROTATION_ENU_TO_INERTIAL = State(np.eye(3))
+
+# ---- Position Relative to the Pad, in the Pad's East-North-Up Frame [m] ---- #
+POSITION_PAD_ENU = StateArray.full((3,), 0.0)
+
+# ---- Velocity Relative to the Ground [m/s] ---- #
+VELOCITY_GROUND_INERTIAL = StateArray.full((3,), 0.0)
+VELOCITY_GROUND_ENU = StateArray.full((3,), 0.0)
+
+# ---- Gravitation: ECI [m/s^2] ---- #
+GRAVITY_INERTIAL = StateArray.full((3,), 0.0)
+GRAVITY = State()
 
 # ---- Atmosphere ---- #
 AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()
 AMBIENT_DENSITY = State()
 
-GRAVITY = State()
-
-# ---- Wind Velocity [m/s] ---- #
+# ---- Wind Velocity: Local East-North-Up [m/s] ---- #
 WIND_VELOCITY = StateArray.full((3,), 0.0)
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
@@ -136,7 +170,10 @@ WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 AIR_RELATIVE_VELOCITY_INERTIAL = StateArray.full((3,), 0.0)
 AIR_RELATIVE_VX, AIR_RELATIVE_VY, AIR_RELATIVE_VZ = AIR_RELATIVE_VELOCITY_INERTIAL
 
-AIR_RELATIVE_VELOCITY_INERTIAL <<= VELOCITY - WIND_VELOCITY
+AIR_RELATIVE_VELOCITY_INERTIAL <<= (
+    VELOCITY_GROUND_INERTIAL
+    - ROTATION_ENU_TO_INERTIAL @ WIND_VELOCITY
+)
 
 # ---- Air-Relative Velocity: Body Frame [m/s] ---- #
 AIR_RELATIVE_VELOCITY_BODY = StateArray.full((3,), 0.0)
@@ -170,7 +207,7 @@ INERTIA_ABOUT_DRY_CG = State()
 INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in [0.0, 0.0, -1.0]]) # Change later
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in [-1.0, 0.0, 0.0]]) # Change later
 
 # ---- Liquid Surface Offsets [m] ---- #
 OX_TANK_SURFACE_OFFSET = State() # change later
@@ -269,20 +306,28 @@ THRUST = State()
 
 
 # ---- Kinematics Tracks ---- #
-Vehicle.track("Position Inertial [km]", POSITION / kilo)
-Vehicle.track("Velocity Inertial [m/s]", VELOCITY)
+Vehicle.track("Position ECI [km]", POSITION / kilo)
+Vehicle.track("Velocity ECI [m/s]", VELOCITY)
 Vehicle.track("Velocity Body [m/s]", VELOCITY_BODY)
 
-Vehicle.track("Altitude [ft]", Z / foot)
-Vehicle.track("Altitude [km]", Z / kilo)
+# ---- Earth-Relative Tracks ---- #
+Vehicle.track("Position Pad ENU [km]", POSITION_PAD_ENU / kilo)
+Vehicle.track("Ground Velocity ENU [m/s]", VELOCITY_GROUND_ENU)
+Vehicle.track("Latitude [deg]", GEODETIC_LATITUDE / degree)
+Vehicle.track("Longitude [deg]", GEODETIC_LONGITUDE / degree)
+
+Vehicle.track("Altitude [ft]", ALTITUDE / foot)
+Vehicle.track("Altitude [km]", ALTITUDE / kilo)
 
 # ---- Acceleration Tracks ---- #
-Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)
+Vehicle.track("Acceleration ECI [m/s2]", ACCELERATION)
 Vehicle.track("Acceleration Body [m/s2]", ACCELERATION_BODY)
 Vehicle.track("Effective Acceleration Body [m/s2]", EFFECTIVE_ACCELERATION_BODY)
 
 # ---- Orientation Tracks ---- #
-Vehicle.track("Quaternion", QUATERNION)
+Vehicle.track("Quaternion Body to ECI", QUATERNION)
+Vehicle.track("Nose Direction ENU", NOSE_DIRECTION_ENU)
+Vehicle.track("Nose Elevation [deg]", NOSE_ELEVATION / degree)
 
 # ---- Angular Kinematics Tracks ---- #
 Vehicle.track("Angular Velocity Body [rad/s]", ANGULAR_VELOCITY)
@@ -298,7 +343,7 @@ Vehicle.track("Gravity [m/s2]", GRAVITY)
 Vehicle.track("Angle of Attack [deg]", ANGLE_OF_ATTACK / degree)
 Vehicle.track("Sideslip Angle [deg]", SIDESLIP_ANGLE / degree)
 Vehicle.track("Total AoA [deg]", TOTAL_ANGLE_OF_ATTACK / degree)
-Vehicle.track("Wind Velocity Inertial [m/s]", WIND_VELOCITY)
+Vehicle.track("Wind Velocity ENU [m/s]", WIND_VELOCITY)
 Vehicle.track("Airspeed [m/s]", AIRSPEED)
 Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 
