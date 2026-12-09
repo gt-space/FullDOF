@@ -1,5 +1,5 @@
 # ---- Layout Map ---- #
-LAYOUT_MAP              = "Maps/LAYOUT_MAPS.h5"
+LAYOUT_MAP              = "Maps/LAYOUT_MAP.h5"
 
 COPV_GROUP              = "copv"
 OX_TANK_GROUP           = "oxidizer_tank"
@@ -19,6 +19,6 @@ PRESSURANT_GROUP        = "pressurant"
 
 
 # ---- Atmosphere Map ---- #
-ATMOSPHERE_MAP          = "Maps/ATMOSPHERE_MAPS.h5"
+ATMOSPHERE_MAP          = "Maps/ATMOSPHERE_MAP.h5"
 
 ATMOSPHERE_GROUP        = "atmosphere"
