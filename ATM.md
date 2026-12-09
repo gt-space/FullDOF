@@ -1,0 +1,3 @@
+# AtmosphereMapGenerator.py Modifications
+
+Atmosphere 
