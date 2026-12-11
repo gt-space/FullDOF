@@ -349,9 +349,9 @@ def build_geometry(cfg):
             advanced = cfg["advanced"]
 
             pressure = (
-                CONFIG.OX_TANK_PRESSURE
+                CONFIG.OX_TANK_DESIGN_PRESSURE
                 if tank_id == "ox_tank"
-                else CONFIG.FUEL_TANK_PRESSURE
+                else CONFIG.FUEL_TANK_DESIGN_PRESSURE
             ) * 1.1
 
             t_required = (

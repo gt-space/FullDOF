@@ -9,7 +9,6 @@ from Vehicle import (
     VELOCITY_BODY,
     ACCELERATION,
     ACCELERATION_BODY,
-    EFFECTIVE_ACCELERATION_BODY,
     QUATERNION,
     QUATERNION_RATE,
     ROTATION_BODY_TO_INERTIAL,
@@ -31,7 +30,6 @@ from Vehicle import (
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
     AIR_RELATIVE_VELOCITY_INERTIAL,
-    LIQUID_SETTLING_DIRECTION_BODY,
 )
 
 from .Kinetics import Kinetics
@@ -100,6 +98,7 @@ VehicleMomentum = Kinetics(
     Vehicle,
     mass=WET_MASS,
     first_moment=FIRST_MOMENT_BODY,
+    first_moment_rate=FIRST_MOMENT_BODY.derivative,
     inertia=INERTIA_ABOUT_DRY_CG,
     linear_momentum=LINEAR_MOMENTUM_BODY,
     angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
@@ -125,18 +124,13 @@ VehicleKinematics = Kinematics(
     velocity_inertial=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
-    acceleration_inertial=ACCELERATION,
-    angular_acceleration=ANGULAR_ACCELERATION,
 )
 
 
 # ---- Acceleration ---- #
+ACCELERATION <<= VELOCITY.derivative
 ACCELERATION_BODY <<= ROTATION_BODY_TO_INERTIAL.T @ ACCELERATION
-EFFECTIVE_ACCELERATION_BODY <<= GRAVITY_BODY - ACCELERATION_BODY
-
-
-# ---- Liquid Settling ---- #
-"""ADD THIS SOON"""
+ANGULAR_ACCELERATION <<= ANGULAR_VELOCITY.derivative
 
 
 # ---- Air-Relative Velocity ---- #
