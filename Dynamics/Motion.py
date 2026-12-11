@@ -99,7 +99,6 @@ VehicleMomentum = Kinetics(
     Vehicle,
     mass=WET_MASS,
     first_moment=FIRST_MOMENT_BODY,
-    first_moment_rate=FIRST_MOMENT_BODY.derivative,
     inertia=INERTIA_ABOUT_DRY_CG,
     linear_momentum=LINEAR_MOMENTUM_BODY,
     angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
@@ -127,13 +126,13 @@ VehicleKinematics = Kinematics(
     velocity_inertial=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
+    acceleration_inertial=ACCELERATION,
+    angular_acceleration=ANGULAR_ACCELERATION,
 )
 
 
 # ---- Acceleration ---- #
-ACCELERATION <<= VELOCITY.derivative
 ACCELERATION_BODY <<= ROTATION_BODY_TO_INERTIAL.T @ ACCELERATION
-ANGULAR_ACCELERATION <<= ANGULAR_VELOCITY.derivative
 
 
 # ---- Air-Relative Velocity ---- #
