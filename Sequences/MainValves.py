@@ -54,7 +54,7 @@ def LowPropellant(t, ox_volume, fuel_volume, triggered):
 
 # Just makes the solver check the region where valves could have closed.
 # Doesn't actually close the valves itself
-LOW_PROPELLANT_TRIGGERED = State(0.0)
+LOW_PROPELLANT_TRIGGERED = State(CONFIG.LOW_PROPELLANT_TRIGGERED)
 LowPropellantEvent = Sequence(
     "Low Propellant Threshold",
     Vehicle,

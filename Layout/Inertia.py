@@ -18,7 +18,7 @@ class Inertia(Component):
         dry_mass: State,
         dry_inertia,
         wet_mass: State = None,
-        first_moment: State = None,
+        first_moment: StateArray = None,
         cg_wet_body: StateArray = None,
         inertia_about_dry_cg: State = None,
         inertia_about_wet_cg: State = None,

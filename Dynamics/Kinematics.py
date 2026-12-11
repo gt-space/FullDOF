@@ -17,8 +17,6 @@ class Kinematics(Component):
         velocity_inertial: StateArray,
         angular_velocity: StateArray,
         quaternion_rate: StateArray,
-        acceleration_inertial: StateArray,
-        angular_acceleration: StateArray,
     ):
         self.setup()
 
@@ -33,14 +31,6 @@ class Kinematics(Component):
              q0*wy + q3*wx - q1*wz,
              q0*wz + q1*wy - q2*wx,
         ])
-
-        if self.dt > 0:
-            self.acceleration_inertial.value = (self.velocity_inertial.value - self.velocity_inertial.previous) / self.dt
-            self.angular_acceleration.value = (self.angular_velocity.value - self.angular_velocity.previous) / self.dt
-
-        else:
-            self.acceleration_inertial.value = np.zeros(3)
-            self.angular_acceleration.value = np.zeros(3)
 
     @property
     def dynamics(self):

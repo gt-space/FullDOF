@@ -26,7 +26,7 @@ OxBangBang = Sequence(
     function=BangBang,
     inputs=[OX_ULLAGE_PRESSURE,
             OX_BANG_BANG_STATE,
-            CONFIG.OX_TANK_PRESSURE,
+            CONFIG.OX_TANK_PRESSURE_SETPOINT,
             CONFIG.BANG_BANG_UPPER_LIMIT,
             CONFIG.BANG_BANG_LOWER_LIMIT],
     #event=True
@@ -39,7 +39,7 @@ FuelBangBang = Sequence(
     function=BangBang,
     inputs=[FUEL_ULLAGE_PRESSURE,
             FUEL_BANG_BANG_STATE,
-            CONFIG.FUEL_TANK_PRESSURE,
+            CONFIG.FUEL_TANK_PRESSURE_SETPOINT,
             CONFIG.BANG_BANG_UPPER_LIMIT,
             CONFIG.BANG_BANG_LOWER_LIMIT],
     #event=True

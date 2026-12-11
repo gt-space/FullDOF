@@ -48,7 +48,7 @@ FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 # ============================================================================
 
 # ---- Inertial Frame: Position [m] ---- #
-POSITION = StateArray.full((3,), 0.0)
+POSITION = StateArray([State(v) for v in CONFIG.POSITION])
 X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
 
 ALTITUDE = State()
@@ -68,10 +68,7 @@ ACCELERATION = StateArray.full((3,), 0.0)
 # ---- Body Frame: Acceleration [m/s^2] ---- #
 ACCELERATION_BODY = StateArray.full((3,), 0.0)
 
-# ---- Body Frame: Effective Acceleration [m/s^2] ---- #
-EFFECTIVE_ACCELERATION_BODY = StateArray.full((3,), 0.0)
-
-# ---- Body Orientation ---- #
+# ---- Body Orientation (initialized from rail geometry) ---- #
 QUATERNION = StateArray([State(v) for v in (1.0, 0.0, 0.0, 0.0)])
 Q0, Q1, Q2, Q3 = QUATERNION
 
@@ -90,7 +87,7 @@ WX, WY, WZ = ANGULAR_VELOCITY
 ANGULAR_ACCELERATION = StateArray.full((3,), 0.0)
 
 # ---- Ground Support ---- #
-GROUND_SUPPORT_ACTIVE = State(1.0)
+GROUND_SUPPORT_ACTIVE = State(CONFIG.GROUND_SUPPORT_ACTIVE)
 
 # ---- Inertial Frame: Forces [N] ---- #
 FORCE_INERTIAL = StateArray.full((3,), 0.0)
@@ -105,11 +102,11 @@ MOMENT_BODY = StateArray.full((3,), 0.0)
 MX_BODY, MY_BODY, MZ_BODY = MOMENT_BODY
 
 # ---- Linear Momentum: Body Frame [kg*m/s] ---- #
-LINEAR_MOMENTUM_BODY = StateArray.full((3,), 0.0)
+LINEAR_MOMENTUM_BODY = StateArray([State(v) for v in CONFIG.LINEAR_MOMENTUM_BODY])
 PX_BODY, PY_BODY, PZ_BODY = LINEAR_MOMENTUM_BODY
 
 # ---- Angular Momentum About Dry CG [kg*m^2/s] ---- #
-ANGULAR_MOMENTUM_DRY_BODY = StateArray.full((3,), 0.0)
+ANGULAR_MOMENTUM_DRY_BODY = StateArray([State(v) for v in CONFIG.ANGULAR_MOMENTUM_DRY_BODY])
 HX_BODY, HY_BODY, HZ_BODY = ANGULAR_MOMENTUM_DRY_BODY
 
 
@@ -129,7 +126,7 @@ AMBIENT_DENSITY = State()
 GRAVITY = State()
 
 # ---- Wind Velocity [m/s] ---- #
-WIND_VELOCITY = StateArray.full((3,), 0.0)
+WIND_VELOCITY = StateArray([State(v) for v in CONFIG.WIND_VELOCITY])
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Inertial Frame [m/s] ---- #
@@ -157,7 +154,7 @@ TOTAL_ANGLE_OF_ATTACK = State()
 
 # ---- Vehicle Mass Properties ---- #
 WET_MASS = State()
-FIRST_MOMENT_BODY = State(np.zeros(3))
+FIRST_MOMENT_BODY = StateArray.full((3,), 0.0)
 
 # ---- Center of Gravity: Body Frame [m] ---- #
 CG_DRY_BODY = StateArray.full((3,), 0.0)
@@ -170,7 +167,7 @@ INERTIA_ABOUT_DRY_CG = State()
 INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in [0.0, 0.0, -1.0]]) # Change later
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.LIQUID_SETTLING_DIRECTION_BODY])
 
 # ---- Liquid Surface Offsets [m] ---- #
 OX_TANK_SURFACE_OFFSET = State() # change later
@@ -216,10 +213,6 @@ FUEL_TANK_LIQUID_TEMPERATURE = State(CONFIG.FUEL_TANK_TEMPERATURE)  # constant
 OX_TANK_LIQUID_VOLUME = State(CONFIG.OX_TANK_LIQUID_VOLUME)
 FUEL_TANK_LIQUID_VOLUME = State(CONFIG.FUEL_TANK_LIQUID_VOLUME)
 
-# Tank Head Pressures 
-OX_TANK_HEAD_PRESSURE = State()
-FUEL_TANK_HEAD_PRESSURE = State()
-
 # Phase Masses and Densities
 OX_TANK_ULLAGE_MASS = State()
 OX_TANK_ULLAGE_DENSITY = State()
@@ -236,25 +229,25 @@ OX_ULLAGE_VOLUME = OX_TANK_VOLUME - OX_TANK_LIQUID_VOLUME
 FUEL_ULLAGE_VOLUME = FUEL_TANK_VOLUME - FUEL_TANK_LIQUID_VOLUME
 
 # Relief Valves
-OX_RELIEF_STATE = State(0.0)
-FUEL_RELIEF_STATE = State(0.0)
+OX_RELIEF_STATE = State(CONFIG.OX_RELIEF_STATE)
+FUEL_RELIEF_STATE = State(CONFIG.FUEL_RELIEF_STATE)
 
 # Feed System Mass Flow
 OX_SYSTEM_MASS_FLOW = State()
 FUEL_SYSTEM_MASS_FLOW = State()
 
 # ---- Main Valves ---- #
-FMV_STATE = State(0.0)
-OMV_STATE = State(0.0)
+FMV_STATE = State(CONFIG.FMV_STATE)
+OMV_STATE = State(CONFIG.OMV_STATE)
 
 COMBUSTION_STATE = FMV_STATE * OMV_STATE
 
 # ---- Injector ---- #
-OX_INJECTOR_MANIFOLD_PRESSURE = State(CONFIG.AMBIENT_PRESSURE)
-FUEL_INJECTOR_MANIFOLD_PRESSURE = State(CONFIG.AMBIENT_PRESSURE)
+OX_INJECTOR_MANIFOLD_PRESSURE = State(CONFIG.OX_INJECTOR_MANIFOLD_PRESSURE)
+FUEL_INJECTOR_MANIFOLD_PRESSURE = State(CONFIG.FUEL_INJECTOR_MANIFOLD_PRESSURE)
 
 # ---- Chamber & Nozzle ---- #
-CHAMBER_PRESSURE = State(CONFIG.AMBIENT_PRESSURE)
+CHAMBER_PRESSURE = State(CONFIG.CHAMBER_PRESSURE)
 MIXTURE_RATIO = State()
 CHAMBER_TEMPERATURE = State()
 NOZZLE_MASS_FLOW = State()
@@ -279,7 +272,6 @@ Vehicle.track("Altitude [km]", Z / kilo)
 # ---- Acceleration Tracks ---- #
 Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)
 Vehicle.track("Acceleration Body [m/s2]", ACCELERATION_BODY)
-Vehicle.track("Effective Acceleration Body [m/s2]", EFFECTIVE_ACCELERATION_BODY)
 
 # ---- Orientation Tracks ---- #
 Vehicle.track("Quaternion", QUATERNION)

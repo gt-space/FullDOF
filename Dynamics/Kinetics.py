@@ -13,7 +13,8 @@ class Kinetics(Component):
         name: str,
         network: Network,
         mass: State,
-        first_moment: State | StateArray,
+        first_moment: StateArray,
+        first_moment_rate: StateArray,
         inertia: State,
         linear_momentum: StateArray,
         angular_momentum: StateArray,
@@ -49,11 +50,7 @@ class Kinetics(Component):
             L += float(flow.value) * r
 
 
-        J = (
-            (h - self.first_moment.previous) / self.dt + L
-            if self.dt > 0
-            else np.zeros(3)
-        )
+        J = self.first_moment_rate.value + L
 
         # Internal angular momentum is not yet modeled.
         K = np.zeros(3)

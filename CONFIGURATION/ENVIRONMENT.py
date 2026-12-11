@@ -32,3 +32,7 @@ ATMOSPHERE_RESOLUTION   = 100.0
 F107  = 150.0
 F107A = 150.0
 AP    = 4.0
+
+
+# ---- Wind ---- #
+WIND_VELOCITY = [0.0, 0.0, 0.0]
