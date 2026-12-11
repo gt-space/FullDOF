@@ -17,3 +17,7 @@ It's recommended that you create a [virtual environment](https://docs.python.org
 ### HDF5 Files
 
 FullFlow and [FullPlot](https://pypi.org/project/fullplot/), two of the main dependencies for this code, natively work with HDF5 file types (.h5). Therefore, the property maps and solution files will all be HDF5 files. To easily view them, you can online HDF5 viewers HDF5 extensions in VSCode. [NetCDF Viewer & HDF5 Viewer (NC Viewer, H5 Viewer) by Zovo](https://marketplace.visualstudio.com/items?itemName=zovo.hdf5-netcdf-explorer) is very convenient for its table and plot views, so you don't have to manually plot each time you get a new solution file. When you are ready to manually plot, use FullPlot.
+
+### Annotations
+
+Certain comments are used as annotations to help determine what sections of the code need edits. These annotations are color-coded and can be viewed as a tree in the sidebar. To view the comments as annotations, install the [TodoForge](https://marketplace.visualstudio.com/items?itemName=onurkarakus.todoforge) extension in VSCode.

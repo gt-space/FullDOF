@@ -34,7 +34,7 @@ class Kinematics(Component):
              q0*wz + q1*wy - q2*wx,
         ])
 
-        # HACK: Numerical derivatives; revisit when the FullFlow derivative API is ready.
+        # FIXME: Numerical derivatives; revisit when the FullFlow derivative API is ready.
         if self.dt > 0:
             self.acceleration_inertial.value = (
                 self.velocity_inertial.value
