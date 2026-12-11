@@ -16,7 +16,6 @@ FMV_STATE               = 0.0
 # ---- Shutdown ---- #
 OX_SHUTDOWN_VOLUME      = 0.5 * liter
 FUEL_SHUTDOWN_VOLUME    = 0.5 * liter
-LOW_PROPELLANT_TRIGGERED = 0.0
 
 
 # ---- Bang Bang ----#
@@ -28,15 +27,8 @@ BANG_BANG_UPPER_LIMIT   = 2.0 * psi
 BANG_BANG_LOWER_LIMIT   = 3.0 * psi
 
 # ---- Switch Valves ---- #
-OX_SWITCH_STATE         = 0.0
-FUEL_SWITCH_STATE       = 0.0
 FUEL_SWITCH_PRESSURE    = 2500.0 * psi
 OX_SWITCH_PRESSURE      = 2500.0 * psi
-
-
-# ---- Relief Valves ---- #
-OX_RELIEF_STATE         = 0.0
-FUEL_RELIEF_STATE       = 0.0
 
 
 # ---- Canards ---- #

@@ -1,4 +1,3 @@
-import numpy as np
 from scipy.constants import (
     psi,
     liter,
@@ -55,50 +54,50 @@ ALTITUDE = State()
 ALTITUDE <<= Z
 
 # ---- Inertial Frame: Velocity [m/s] ---- #
-VELOCITY = StateArray.full((3,), 0.0)
+VELOCITY = StateArray([State() for _ in range(3)])
 VX, VY, VZ = VELOCITY
 
 # ---- Body Frame: Velocity [m/s] ---- #
-VELOCITY_BODY = StateArray.full((3,), 0.0)
+VELOCITY_BODY = StateArray([State() for _ in range(3)])
 VX_BODY, VY_BODY, VZ_BODY = VELOCITY_BODY
 
 # ---- Inertial Frame: Acceleration [m/s^2] ---- #
-ACCELERATION = StateArray.full((3,), 0.0)
+ACCELERATION = StateArray([State() for _ in range(3)])
 
 # ---- Body Frame: Acceleration [m/s^2] ---- #
-ACCELERATION_BODY = StateArray.full((3,), 0.0)
+ACCELERATION_BODY = StateArray([State() for _ in range(3)])
 
 # ---- Body Orientation (initialized from rail geometry) ---- #
-QUATERNION = StateArray([State(v) for v in (1.0, 0.0, 0.0, 0.0)])
+QUATERNION = StateArray([State() for _ in range(4)])
 Q0, Q1, Q2, Q3 = QUATERNION
 
 # ---- Quaternion Derivative [1/s] ---- #
-QUATERNION_RATE = StateArray.full((4,), 0.0)
+QUATERNION_RATE = StateArray([State() for _ in range(4)])
 DQ0, DQ1, DQ2, DQ3 = QUATERNION_RATE
 
 # ---- Body-to-Inertial Rotation ---- #
-ROTATION_BODY_TO_INERTIAL = State(np.eye(3))
+ROTATION_BODY_TO_INERTIAL = State()
 
 # ---- Body Frame: Angular Velocity [rad/s] ---- #
-ANGULAR_VELOCITY = StateArray.full((3,), 0.0)
+ANGULAR_VELOCITY = StateArray([State() for _ in range(3)])
 WX, WY, WZ = ANGULAR_VELOCITY
 
 # ---- Body Frame: Angular Acceleration [rad/s^2] ---- #
-ANGULAR_ACCELERATION = StateArray.full((3,), 0.0)
+ANGULAR_ACCELERATION = StateArray([State() for _ in range(3)])
 
 # ---- Ground Support ---- #
 GROUND_SUPPORT_ACTIVE = State(CONFIG.GROUND_SUPPORT_ACTIVE)
 
 # ---- Inertial Frame: Forces [N] ---- #
-FORCE_INERTIAL = StateArray.full((3,), 0.0)
+FORCE_INERTIAL = StateArray([State() for _ in range(3)])
 FX_INERTIAL, FY_INERTIAL, FZ_INERTIAL = FORCE_INERTIAL
 
 # ---- Body Frame: Forces [N] ---- #
-FORCE_BODY = StateArray.full((3,), 0.0)
+FORCE_BODY = StateArray([State() for _ in range(3)])
 FX_BODY, FY_BODY, FZ_BODY = FORCE_BODY
 
 # ---- Body Moments [N*m] ---- #
-MOMENT_BODY = StateArray.full((3,), 0.0)
+MOMENT_BODY = StateArray([State() for _ in range(3)])
 MX_BODY, MY_BODY, MZ_BODY = MOMENT_BODY
 
 # ---- Linear Momentum: Body Frame [kg*m/s] ---- #
@@ -130,13 +129,13 @@ WIND_VELOCITY = StateArray([State(v) for v in CONFIG.WIND_VELOCITY])
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Inertial Frame [m/s] ---- #
-AIR_RELATIVE_VELOCITY_INERTIAL = StateArray.full((3,), 0.0)
+AIR_RELATIVE_VELOCITY_INERTIAL = StateArray([State() for _ in range(3)])
 AIR_RELATIVE_VX, AIR_RELATIVE_VY, AIR_RELATIVE_VZ = AIR_RELATIVE_VELOCITY_INERTIAL
 
 AIR_RELATIVE_VELOCITY_INERTIAL <<= VELOCITY - WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Body Frame [m/s] ---- #
-AIR_RELATIVE_VELOCITY_BODY = StateArray.full((3,), 0.0)
+AIR_RELATIVE_VELOCITY_BODY = StateArray([State() for _ in range(3)])
 AIR_VX_BODY, AIR_VY_BODY, AIR_VZ_BODY = AIR_RELATIVE_VELOCITY_BODY
 
 # ---- Aerodynamic Conditions ---- #
@@ -154,12 +153,12 @@ TOTAL_ANGLE_OF_ATTACK = State()
 
 # ---- Vehicle Mass Properties ---- #
 WET_MASS = State()
-FIRST_MOMENT_BODY = StateArray.full((3,), 0.0)
+FIRST_MOMENT_BODY = StateArray([State() for _ in range(3)])
 
 # ---- Center of Gravity: Body Frame [m] ---- #
 CG_DRY_BODY = StateArray.full((3,), 0.0)
 
-CG_WET_BODY = StateArray.full((3,), 0.0)
+CG_WET_BODY = StateArray([State() for _ in range(3)])
 CG_WET_X, CG_WET_Y, CG_WET_Z = CG_WET_BODY
 
 # ---- Inertia Tensors [kg*m^2] ---- #
@@ -189,8 +188,8 @@ COPV_GAS_DENSITY = State()
 OX_BANG_BANG_STATE = State(CONFIG.OX_BANG_BANG_STATE)
 FUEL_BANG_BANG_STATE = State(CONFIG.FUEL_BANG_BANG_STATE)
 
-OX_SWITCH_STATE = State(CONFIG.OX_SWITCH_STATE)
-FUEL_SWITCH_STATE = State(CONFIG.FUEL_SWITCH_STATE)
+OX_SWITCH_STATE = State()
+FUEL_SWITCH_STATE = State()
 
 OX_PRESSURANT_FLOW = State()
 FUEL_PRESSURANT_FLOW = State()
@@ -229,8 +228,8 @@ OX_ULLAGE_VOLUME = OX_TANK_VOLUME - OX_TANK_LIQUID_VOLUME
 FUEL_ULLAGE_VOLUME = FUEL_TANK_VOLUME - FUEL_TANK_LIQUID_VOLUME
 
 # Relief Valves
-OX_RELIEF_STATE = State(CONFIG.OX_RELIEF_STATE)
-FUEL_RELIEF_STATE = State(CONFIG.FUEL_RELIEF_STATE)
+OX_RELIEF_STATE = State()
+FUEL_RELIEF_STATE = State()
 
 # Feed System Mass Flow
 OX_SYSTEM_MASS_FLOW = State()

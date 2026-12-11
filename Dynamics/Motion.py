@@ -1,4 +1,5 @@
 import numpy as np
+from fullflow import State, StateArray
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
@@ -106,6 +107,8 @@ VehicleMomentum = Kinetics(
     moment=MOMENT_BODY,
     velocity=VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
+    linear_rate=StateArray([State() for _ in range(3)]),
+    angular_rate=StateArray([State() for _ in range(3)]),
     ports=[
         (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # eventually add relief valves / RCS
     ],

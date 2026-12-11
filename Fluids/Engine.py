@@ -37,7 +37,7 @@ ManifoldOx = Map.from_hdf5(
     inputs={
         "pressure": (
             OMV_STATE * OX_INJECTOR_MANIFOLD_PRESSURE
-            + (1.0 - OMV_STATE) * CONFIG.AMBIENT_PRESSURE
+            + (1.0 - OMV_STATE) * CONFIG.OX_INJECTOR_MANIFOLD_PRESSURE
         ),
         "temperature": OX_TANK_LIQUID_TEMPERATURE,
     },
@@ -49,7 +49,7 @@ ManifoldFuel = Map.from_hdf5(
     inputs={
         "pressure": (
             FMV_STATE * FUEL_INJECTOR_MANIFOLD_PRESSURE
-            + (1.0 - FMV_STATE) * CONFIG.AMBIENT_PRESSURE
+            + (1.0 - FMV_STATE) * CONFIG.FUEL_INJECTOR_MANIFOLD_PRESSURE
         ),
         "temperature": FUEL_TANK_LIQUID_TEMPERATURE,
     },

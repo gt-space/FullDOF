@@ -23,13 +23,10 @@ class Kinetics(Component):
         velocity: StateArray,
         angular_velocity: StateArray,
         ports: list,
+        linear_rate: StateArray,
+        angular_rate: StateArray,
     ):
         self.setup()
-
-        self.ports = ports
-
-        self.linear_rate = StateArray.full((3,), 0.0)
-        self.angular_rate = StateArray.full((3,), 0.0)
 
     @property
     def ignored_export_attributes(self):
@@ -45,7 +42,7 @@ class Kinetics(Component):
         H = self.angular_momentum.value
         L = np.zeros(3)
 
-        for flow, position, *moving in self.ports:
+        for flow, position, *moving in self.ports.value:
             r = np.asarray(position.value if hasattr(position, "value") else position, dtype=float)
             L += float(flow.value) * r
 
@@ -74,7 +71,7 @@ class Kinetics(Component):
         linear_flux = np.zeros(3)
         angular_flux = np.zeros(3)
 
-        for flow, position, *moving in self.ports:
+        for flow, position, *moving in self.ports.value:
 
             mu = float(flow.value)
             r = np.asarray(
