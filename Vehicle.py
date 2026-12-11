@@ -48,7 +48,7 @@ FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 # ============================================================================
 
 # ---- Inertial Frame: Position [m] ---- #
-POSITION = StateArray.full((3,), 0.0)
+POSITION = StateArray([State(v) for v in CONFIG.POSITION])
 X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
 
 ALTITUDE = State()
@@ -105,11 +105,11 @@ MOMENT_BODY = StateArray.full((3,), 0.0)
 MX_BODY, MY_BODY, MZ_BODY = MOMENT_BODY
 
 # ---- Linear Momentum: Body Frame [kg*m/s] ---- #
-LINEAR_MOMENTUM_BODY = StateArray.full((3,), 0.0)
+LINEAR_MOMENTUM_BODY = StateArray([State(v) for v in CONFIG.LINEAR_MOMENTUM_BODY])
 PX_BODY, PY_BODY, PZ_BODY = LINEAR_MOMENTUM_BODY
 
 # ---- Angular Momentum About Dry CG [kg*m^2/s] ---- #
-ANGULAR_MOMENTUM_DRY_BODY = StateArray.full((3,), 0.0)
+ANGULAR_MOMENTUM_DRY_BODY = StateArray([State(v) for v in CONFIG.ANGULAR_MOMENTUM_DRY_BODY])
 HX_BODY, HY_BODY, HZ_BODY = ANGULAR_MOMENTUM_DRY_BODY
 
 

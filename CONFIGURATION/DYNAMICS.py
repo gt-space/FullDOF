@@ -1,1 +1,5 @@
+POSITION                    = [0.0, 0.0, 0.0]
+LINEAR_MOMENTUM_BODY        = [0.0, 0.0, 0.0]
+ANGULAR_MOMENTUM_DRY_BODY   = [0.0, 0.0, 0.0]
+
 NOZZLE_DIRECTION_BODY   = [0.0, 0.0, 1.0]
