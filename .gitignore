@@ -4,7 +4,6 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
-.vscode
 
 dist/
 build/
@@ -31,3 +30,9 @@ test.py
 # ---- Maps and Resources Exceptions ---- #
 !**/[Mm]aps/**
 !**/[Rr]esources/**
+
+
+# ---- VS Code ---- #
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json

@@ -34,6 +34,7 @@ class Kinematics(Component):
              q0*wz + q1*wy - q2*wx,
         ])
 
+        # TEMP: Numerical derivatives; revisit when the FullFlow derivative API is ready.
         if self.dt > 0:
             self.acceleration_inertial.value = (
                 self.velocity_inertial.value
