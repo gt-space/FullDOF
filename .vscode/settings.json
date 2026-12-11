@@ -1,5 +1,5 @@
 {
-    "todo-tree.general.tags": [
+    "better-todo-tree.general.tags": [
         "TODO",
         "FIXME",
         "BUG",
@@ -9,11 +9,11 @@
         "QUESTION",
         "NOTE"
     ],
-    "todo-tree.highlights.defaultHighlight": {
+    "better-todo-tree.highlights.defaultHighlight": {
         "type": "tag",
         "foreground": "#111827"
     },
-    "todo-tree.highlights.customHighlight": {
+    "better-todo-tree.highlights.customHighlight": {
         "TODO": {
             "background": "#EAB308"
         },
@@ -39,12 +39,13 @@
             "background": "#22C55E"
         }
     },
-    "todo-tree.filtering.excludeGlobs": [
+    "better-todo-tree.filtering.excludeGlobs": [
         "**/.venv/**",
         "**/__pycache__/**",
         "**/.git/**",
         "**/build/**",
         "**/dist/**",
         "**/node_modules/**"
-    ]
+    ],
+    "better-todo-tree.ripgrep.ripgrep": ""
 }
