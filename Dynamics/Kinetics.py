@@ -46,7 +46,7 @@ class Kinetics(Component):
             L += float(flow.value) * r
 
 
-        # TEMP: Numerical derivative; revisit when the FullFlow derivative API is ready.
+        # HACK: Numerical derivative; revisit when the FullFlow derivative API is ready.
         J = (
             (h - self.first_moment.previous) / self.dt + L
             if self.dt > 0
