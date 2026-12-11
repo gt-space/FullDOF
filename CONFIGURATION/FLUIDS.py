@@ -69,5 +69,3 @@ THRUST                  = 5885.159027157791 * lbf
 
 ETA_CSTAR               = 0.90
 ETA_CF                  = 0.95
-
-NOZZLE_DIRECTION_BODY   = [0.0, 0.0, 1.0]
