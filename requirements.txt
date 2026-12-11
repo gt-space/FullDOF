@@ -1,7 +1,7 @@
 # python3 -m pip install -r requirements.txt
 # python3 -m pip install --upgrade -r requirements.txt
 
-fullflow>=4.0.7
+fullflow>=4.0.9
 fullplot>=2.0.1
 numpy
 scipy
