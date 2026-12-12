@@ -109,7 +109,7 @@ VehicleMomentum = Kinetics(
     linear_rate=StateArray([State() for _ in range(3)]),
     angular_rate=StateArray([State() for _ in range(3)]),
     ports=[
-        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO: Eventually add relief valves / RCS.
+        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
     ],
 )
 
