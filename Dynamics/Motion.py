@@ -126,12 +126,12 @@ VehicleKinematics = Kinematics(
     velocity_inertial=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
-    acceleration_inertial=ACCELERATION,
-    angular_acceleration=ANGULAR_ACCELERATION,
 )
 
 
 # ---- Acceleration ---- #
+ACCELERATION <<= VELOCITY.derivative
+ANGULAR_ACCELERATION <<= ANGULAR_VELOCITY.derivative
 ACCELERATION_BODY <<= ROTATION_BODY_TO_INERTIAL.T @ ACCELERATION
 
 

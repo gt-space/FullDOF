@@ -46,12 +46,7 @@ class Kinetics(Component):
             L += float(flow.value) * r
 
 
-        # FIXME: Numerical derivative; revisit when the FullFlow derivative API is ready.
-        J = (
-            (h - self.first_moment.previous) / self.dt + L
-            if self.dt > 0
-            else np.zeros(3)
-        )
+        J = self.first_moment.derivative.value + L
 
         # TODO: Internal angular momentum / slosh (K).
         K = np.zeros(3)
