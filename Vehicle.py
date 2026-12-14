@@ -302,3 +302,48 @@ Vehicle.track("Wet Mass [kg]", WET_MASS)
 Vehicle.track("Wet CG Body [m]", CG_WET_BODY)
 Vehicle.track("Inertia Tensor Dry CG [kg*m^2]", INERTIA_ABOUT_DRY_CG)
 Vehicle.track("Inertia Tensor Wet CG [kg*m^2]", INERTIA_ABOUT_WET_CG)
+
+# ---- Pressurization Tracks ---- #
+Vehicle.track("COPV Pressure [psia]", COPV_PRESSURE / psi)
+Vehicle.track("COPV Temperature [K]", COPV_TEMPERATURE)
+Vehicle.track("Ox Pressurant Flow [kg/s]", OX_PRESSURANT_FLOW)
+Vehicle.track("Fuel Pressurant Flow [kg/s]", FUEL_PRESSURANT_FLOW)
+
+# ---- Pressure Control Tracks ---- #
+Vehicle.track("Ox Bang Bang State", OX_BANG_BANG_STATE * OMV_STATE)
+Vehicle.track("Fuel Bang Bang State", FUEL_BANG_BANG_STATE * FMV_STATE)
+Vehicle.track("Ox Hi-Flow Switch State", OX_SWITCH_STATE)
+Vehicle.track("Fuel Hi-Flow Switch State", FUEL_SWITCH_STATE)
+Vehicle.track("Ox Relief State", OX_RELIEF_STATE)
+Vehicle.track("Fuel Relief State", FUEL_RELIEF_STATE)
+
+# ---- Oxidizer Tank Tracks ---- #
+Vehicle.track("Ox Tank Pressure [psia]", OX_ULLAGE_PRESSURE / psi)
+Vehicle.track("Ox Ullage Temperature [K]", OX_ULLAGE_TEMPERATURE)
+Vehicle.track("Ox Tank Mass [kg]", OX_TANK_LIQUID_MASS)
+Vehicle.track("Ox Liquid Volume [L]", OX_TANK_LIQUID_VOLUME / liter)
+
+# ---- Fuel Tank Tracks ---- #
+Vehicle.track("Fuel Tank Pressure [psia]", FUEL_ULLAGE_PRESSURE / psi)
+Vehicle.track("Fuel Ullage Temperature [K]", FUEL_ULLAGE_TEMPERATURE)
+Vehicle.track("Fuel Tank Mass [kg]", FUEL_TANK_LIQUID_MASS)
+Vehicle.track("Fuel Liquid Volume [L]", FUEL_TANK_LIQUID_VOLUME / liter)
+
+# ---- Main Valve & Shutdown Tracks ---- #
+Vehicle.track("Ground Support Active", GROUND_SUPPORT_ACTIVE)
+Vehicle.track("OMV State", OMV_STATE)
+Vehicle.track("FMV State", FMV_STATE)
+Vehicle.track("Shutdown Sequence", COMBUSTION_STATE)
+
+# ---- Injector Tracks ---- #
+Vehicle.track("Ox Manifold Pressure [psia]", OX_INJECTOR_MANIFOLD_PRESSURE / psi)
+Vehicle.track("Fuel Manifold Pressure [psia]", FUEL_INJECTOR_MANIFOLD_PRESSURE / psi)
+Vehicle.track("Ox Injector Mass Flow [kg/s]", OX_INJECTOR_MASS_FLOW)
+Vehicle.track("Fuel Injector Mass Flow [kg/s]", FUEL_INJECTOR_MASS_FLOW)
+
+# ---- Chamber & Nozzle Tracks ---- #
+Vehicle.track("Chamber Pressure [psia]", CHAMBER_PRESSURE / psi)
+Vehicle.track("Chamber Temperature [K]", CHAMBER_TEMPERATURE)
+Vehicle.track("Mixture Ratio", MIXTURE_RATIO)
+Vehicle.track("Nozzle Mass Flow [kg/s]", NOZZLE_MASS_FLOW)
+Vehicle.track("Thrust [lbf]", THRUST / lbf)
