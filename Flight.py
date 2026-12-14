@@ -22,7 +22,6 @@ def initialize():
     Solver.initialize(
         verbose=CONFIG.VERBOSE,
         statistics=CONFIG.STATISTICS,
-        jacobian_method=CONFIG.JACOBIAN_METHOD,
     )
 
     return Vehicle.snapshot()
@@ -36,7 +35,6 @@ def fly(filename=CONFIG.FILENAME):
         filename=filename,
         verbose=CONFIG.VERBOSE,
         statistics=CONFIG.STATISTICS,
-        jacobian_method=CONFIG.JACOBIAN_METHOD,
         history="tracked"
     )
 
