@@ -4,11 +4,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import h5py
+import fullplot as fplt
 import numpy as np
 from scipy.constants import (
     Boltzmann,
 )
+from scipy.interpolate import interpn
 from .MapData import write_map
 
 import CONFIGURATION as CONFIG
@@ -61,14 +62,17 @@ def generate():
         raise ValueError("Invalid atmosphere bounds or resolution.")
 
     root = Path(__file__).resolve().parents[1]
-    with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
-        pad_lat, pad_lon, pad_height = file["pad/position"][()]
-        axes = file[CONFIG.TERRAIN_GROUP]["axes"]
-        latitude = horizontal_axis(axes["latitude"], LATITUDE_RESOLUTION)
-        longitude = horizontal_axis(axes["longitude"], LONGITUDE_RESOLUTION)
+    terrain = fplt.open(root / CONFIG.TERRAIN_MAP)
+    terrain_latitude = terrain.read(f"{CONFIG.TERRAIN_GROUP}/axes/latitude")
+    terrain_longitude = terrain.read(f"{CONFIG.TERRAIN_GROUP}/axes/longitude")
+    pad_height = float(interpn(
+        (terrain_latitude, terrain_longitude),
+        terrain.read(f"{CONFIG.TERRAIN_GROUP}/outputs/height"),
+        [[CONFIG.LATITUDE, CONFIG.LONGITUDE]],
+    )[0])
 
-    if not np.allclose([pad_lat, pad_lon], [CONFIG.LATITUDE, CONFIG.LONGITUDE], rtol=0, atol=1e-8):
-        raise ValueError("Terrain map launch location differs from configuration.")
+    latitude = horizontal_axis(terrain_latitude, LATITUDE_RESOLUTION)
+    longitude = horizontal_axis(terrain_longitude, LONGITUDE_RESOLUTION)
     if not MIN_ALTITUDE <= pad_height <= MAX_ALTITUDE:
         raise ValueError("Atmosphere altitude bounds do not include the pad.")
 
@@ -161,7 +165,6 @@ def generate():
             "latitude_geodetic_deg": float(CONFIG.LATITUDE),
             "longitude_geodetic_deg": float(CONFIG.LONGITUDE),
             "altitude_reference": "WGS84 ellipsoid",
-            "launch_height_wgs84_m": pad_height,
             "altitude_resolution_m": ALTITUDE_RESOLUTION,
             "latitude_resolution_deg": float(latitude[1] - latitude[0]),
             "longitude_resolution_deg": float(longitude[1] - longitude[0]),

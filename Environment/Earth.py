@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.interpolate import interpn
 from fullflow import (
     Component,
     Network,
@@ -102,13 +103,17 @@ def ecef_to_geodetic(position):
 
 
 # ---- Launch Site ---- #
-PAD_LATITUDE, PAD_LONGITUDE, PAD_HEIGHT = TERRAIN_MAP.read("pad/position")
+PAD_HEIGHT = float(interpn(
+    (
+        TERRAIN_MAP.read(f"{CONFIG.TERRAIN_GROUP}/axes/latitude"),
+        TERRAIN_MAP.read(f"{CONFIG.TERRAIN_GROUP}/axes/longitude"),
+    ),
+    TERRAIN_MAP.read(f"{CONFIG.TERRAIN_GROUP}/outputs/height"),
+    [[CONFIG.LATITUDE, CONFIG.LONGITUDE]],
+)[0])
 
-if not np.allclose([PAD_LATITUDE, PAD_LONGITUDE], [CONFIG.LATITUDE, CONFIG.LONGITUDE], rtol=0, atol=1e-8):
-    raise ValueError("Terrain map launch location differs from configuration.")
-
-PAD_POSITION_ECEF = geodetic_to_ecef(PAD_LATITUDE, PAD_LONGITUDE, PAD_HEIGHT)
-ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(PAD_LATITUDE, PAD_LONGITUDE)
+PAD_POSITION_ECEF = geodetic_to_ecef(CONFIG.LATITUDE, CONFIG.LONGITUDE, PAD_HEIGHT)
+ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(CONFIG.LATITUDE, CONFIG.LONGITUDE)
 EARTH_RATE_LAUNCH[:] = (
     ROTATION_LAUNCH_TO_ECEF.T @ np.array([0.0, 0.0, EARTH_RATE])
     if CONFIG.EARTH_ROTATION else 0.0

@@ -22,7 +22,6 @@ from rasterio.enums import Resampling
 from rasterio.merge import merge
 from pyproj import CRS, Transformer
 from pyproj.exceptions import ProjError
-from scipy.interpolate import interpn
 from pyproj.datadir import get_user_data_dir
 
 import CONFIGURATION as CONFIG
@@ -175,10 +174,6 @@ def read_dem(south, north, west, east):
     return heights, latitude, longitude
 
 
-def interpolate_dem(heights, latitude, longitude, lat, lon):
-    return float(interpn((latitude, longitude), heights, [[lat, lon]])[0])
-
-
 # ---- Block Average ---- #
 def block_average(heights, latitude, longitude):
     """Average B x B blocks of DEM pixels down to the map grid (B = RESOLUTION pixels).
@@ -291,15 +286,9 @@ def generate():
     geoid = geoid_height(grid_lat, grid_lon)
     height = grid + geoid
 
-    # Pad at full resolution
-    pad_msl = interpolate_dem(dem, dem_lat, dem_lon, pad_lat, pad_lon)
-    pad_geoid = float(geoid_height(np.array([pad_lat]), np.array([pad_lon]))[0, 0])
-    pad_height = pad_msl + pad_geoid
-
     print(f"Grid: {grid.shape[0]} x {grid.shape[1]} at {RESOLUTION} arcsec")
     print(f"Geoid height over the box [m]: {geoid.min():.2f} to {geoid.max():.2f}")
     print(f"Ground above ellipsoid [m]: {height.min():.1f} to {height.max():.1f}")
-    print(f"Pad [m]: {pad_msl:.2f} above sea level, geoid {pad_geoid:.2f}, {pad_height:.2f} above ellipsoid", flush=True)
 
     print(f"Writing {FILENAME}/{GROUP}...", flush=True)
     write_map(
@@ -318,10 +307,7 @@ def generate():
             "height_sampling": "block means",
             "resolution_arcsec": RESOLUTION,
             "half_width_m": HALF_WIDTH,
-            "pad_height_msl_m": pad_msl,
-            "pad_geoid_height_m": pad_geoid,
         },
-        datasets={"pad/position": [pad_lat, pad_lon, pad_height]},
     )
     print(f"Wrote {FILENAME}")
     return FILENAME

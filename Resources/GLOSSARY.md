@@ -138,7 +138,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | Earth, Terrain | Convert launch position to ECEF/geodetic states and evaluate ground elevation from the terrain map. |
 | Environment/Earth.py | geodetic_to_ecef, ecef_to_geodetic | Forward/inverse WGS84 coordinate transformations. |
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
-| Environment/Earth.py | PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry; not states or independently tracked. |
+| Environment/Earth.py | PAD_HEIGHT, PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry, using the interpolated terrain height at the configured launch location; not states or independently tracked. |
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
 | Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
@@ -181,7 +181,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Generators/Generate.py | Boolean selection and ordered generation of maps. |
 | Generators/LayoutMapGenerator.py | Vehicle-specific layout and container geometry map; shared output schema. |
 | Generators/FluidsMapGenerator.py | Fluid and combustion property maps. |
-| Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain and fine-resolution pad position. |
+| Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain grid. |
 | Generators/AtmosphereMapGenerator.py | Fixed-time atmosphere property grid indexed by altitude, latitude and longitude. |
 | Generators/MapData.py | Temporary HDF5 rectangular-grid writer used only by generators. |
 

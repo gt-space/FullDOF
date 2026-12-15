@@ -30,15 +30,13 @@ launch-site inputs are latitude and longitude.
 - Merge Copernicus tiles onto a 1 arcsec grid with Rasterio.
 - Block-average to the 15 arcsec map grid.
 - Convert sea-level heights to ellipsoidal heights with EGM2008 (grid auto-downloaded once).
-- Pad height estimated from the fine DEM grid (bilinear), stored as `pad/position` (latitude [deg], longitude [deg], ellipsoidal height [m]).
 - Map: `height(latitude, longitude)` [m above ellipsoid].
 - Config: `TERRAIN_MAP`, `TERRAIN_GROUP` in `CONFIGURATION/MAPS.py`.
 - Write compressed arrays with h5py in the FullPlot rectangular-grid map schema.
 - Requirements: `requirements.txt`. No account or API key is required; source coverage is required. Local DEM and geoid files permit offline generation.
-- Check the fine-grid pad height against the block-averaged map value; they may differ.
 
 ### 3. `Environment/Earth.py`: launch site
-- Read `pad/position` through the FullPlot terrain map handle in Vehicle.py; error if its lat/lon differ from config.
+- Bilinearly interpolate the terrain height at the configured launch latitude and longitude using the FullPlot terrain map handle in Vehicle.py. The launch site must lie within the map coverage. No separate pad data is stored.
 - Pad ECEF position: $\mathbf r_{pad} = \mathbf r_E(\phi_0, \lambda_0, h_{pad})$.
 - Launch-frame rotation: $C_{E\leftarrow L} = [\hat e\ \hat n\ \hat u]$ at the pad.
 - Earth rate in launch-frame axes, calculated in `Earth.py` and stored in `Vehicle.py`: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
