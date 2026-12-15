@@ -15,7 +15,7 @@ Goal: provide vehicle-independent aerodynamic components using compact, vehicle-
 
 ### 1. Layout map
 
-Update `Generators/LayoutMapGenerator.py` using the Sizer configuration as geometry input. Retain existing layout outputs and add the required external geometry, surface definitions and reference points. Avoid storing the same physical dimensions in both configuration and the map. Verify the source deck's geometry assumptions against the actual layout.
+See [Layout Roadmap](LAYOUT_ROADMAP.md) for the proposed source-independent geometry schema, spatial data conventions and validation requirements.
 
 ### 2. Aerodynamics map
 
