@@ -14,13 +14,13 @@ python3 -m pip install -r requirements.txt
 
 It's recommended that you create a [virtual environment](https://docs.python.org/3/library/venv.html) to install all of the required pacakges. This helps ensure that you have no issues with interpreter and package versions.
 
-To generate new property maps, install the additional dependencies:
+### Terrain maps
 
-```sh
-python3 -m pip install -r requirements-maps.txt
-```
+Run `python TerrainMapGenerator.py` from the repository root. Terrain map generation uses Copernicus GLO-30 and EGM2008. No account or API key is required. Existing HDF5 maps can be read offline.
 
-Terrain map generation downloads Copernicus GLO-30 tiles and the EGM2008 geoid grid. No account or API key is required. The committed terrain map can be read offline.
+By default, DEM tiles are read over HTTPS and the geoid grid is downloaded once. On restricted networks, set `CA_BUNDLE` in the generator to an IT-provided PEM certificate bundle if required. Standard proxy environment variables are supported by the underlying HTTP clients; SSL verification remains enabled. On macOS, the Python.org installer also provides Install Certificates.command.
+
+For offline generation, set `DEM_DIRECTORY` to a directory containing the original Copernicus tile GeoTIFFs and `GEOID_FILE` to the local [EGM2008 grid](https://cdn.proj.org/us_nga_egm08_25.tif). Use the original tile filenames from the public [Copernicus bucket](https://copernicus-dem-30m.s3.amazonaws.com/). Missing tile errors include the source URL. No DEM cache is required. Local files must cover the requested map box.
 
 ### HDF5 Files
 

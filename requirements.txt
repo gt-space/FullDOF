@@ -15,4 +15,5 @@ thermoprop>=2.1.2
 PyYAML
 rasterio
 pyproj>=3.5
+certifi
 tzdata; sys_platform == "win32"

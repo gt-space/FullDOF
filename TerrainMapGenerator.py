@@ -9,7 +9,14 @@ import datetime
 import json
 import math
 import os
+import ssl
+import shutil
+import tempfile
+import time
 import urllib.request
+from pathlib import Path
+
+import certifi
 
 import h5py
 import numpy as np
@@ -30,6 +37,10 @@ GROUP = CONFIG.TERRAIN_GROUP
 # ---- Map Settings ---- #
 HALF_WIDTH = 80000.0       # Box half-width around the pad [m]
 RESOLUTION = 15            # Map grid spacing [arcsec], a whole number of 1 arcsec DEM pixels
+
+DEM_DIRECTORY = None       # Optional directory containing original Copernicus GeoTIFFs
+GEOID_FILE = None          # Optional local EGM2008 GeoTIFF
+CA_BUNDLE = None           # Optional PEM bundle containing trusted certificate authorities
 
 # ---- Copernicus GLO-30 Tiles (public AWS bucket, 1 deg x 1 deg, named by south-west corner) ---- #
 DEM_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif"
@@ -79,6 +90,28 @@ def map_box(latitude_deg, longitude_deg, half_width):
     return south, north, west, east
 
 
+# ---- Network ---- #
+def certificate_bundle():
+    return CA_BUNDLE or os.environ.get("SSL_CERT_FILE") or os.environ.get("CURL_CA_BUNDLE") or os.environ.get("REQUESTS_CA_BUNDLE")
+
+
+def ssl_context():
+    bundle = certificate_bundle()
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=os.fspath(bundle or certifi.where()))
+    return context
+
+
+def gdal_options():
+    options = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
+    if DEM_DIRECTORY is None:
+        options.update(GDAL_HTTP_TIMEOUT="60", GDAL_HTTP_CONNECTTIMEOUT="20",
+                       GDAL_HTTP_MAX_RETRY="2", GDAL_HTTP_RETRY_DELAY="2",
+                       GDAL_HTTP_SSL_VERIFYPEER="YES")
+        options["CURL_CA_BUNDLE"] = os.fspath(certificate_bundle() or certifi.where())
+    return options
+
+
 # ---- DEM Tiles ---- #
 def tile_urls(south, north, west, east):
     """URLs of every 1 deg x 1 deg Copernicus tile that may hold pixels inside the box.
@@ -100,15 +133,21 @@ def read_dem(south, north, west, east):
     half = DEM_PIXEL / 2.0
     bounds = (west - half, south - half, east - half, north - half)
 
-    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"), ExitStack() as stack:
+    with rasterio.Env(**gdal_options()), ExitStack() as stack:
         datasets = []
 
         for url in tile_urls(south, north, west, east):
+            source = url
+            if DEM_DIRECTORY is not None:
+                source = Path(DEM_DIRECTORY) / url.rsplit("/", 1)[-1]
+                if not source.is_file():
+                    raise FileNotFoundError(f"Missing local DEM tile: {source}. Source: {url}")
             try:
-                dataset = stack.enter_context(rasterio.open(url))
+                dataset = stack.enter_context(rasterio.open(source))
             except rasterio.errors.RasterioIOError as error:
                 raise RuntimeError(
-                    f"Cannot read Copernicus DEM tile {url}. Check network access and dataset coverage."
+                    f"Cannot read DEM tile {source}. Check coverage, HTTPS/proxy settings, "
+                    "CA_BUNDLE, or provide DEM_DIRECTORY."
                 ) from error
 
             if dataset.crs != rasterio.crs.CRS.from_epsg(4326):
@@ -160,29 +199,53 @@ def block_average(heights, latitude, longitude):
 
 # ---- Geoid ---- #
 def ensure_geoid_grid():
-    """Download the EGM2008 geoid grid into PROJ's user folder if it is not there yet (one time)."""
-    path = os.path.join(get_user_data_dir(create=True), GEOID_GRID)
+    if GEOID_FILE is not None:
+        path = Path(GEOID_FILE).resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing EGM2008 grid: {path}")
+        return path
 
-    if not os.path.exists(path):
-        print(f"Downloading {GEOID_GRID} (one time)...", flush=True)
-        partial = path + ".part"
-        urllib.request.urlretrieve(GEOID_URL, partial)
-        os.replace(partial, path)    # Only a complete download gets the real name
+    path = Path(get_user_data_dir(create=True)) / GEOID_GRID
+    if path.is_file():
+        return path
 
-    return path
+    print(f"Downloading {GEOID_GRID} (one time)...", flush=True)
+    context = ssl_context()
+    for attempt in range(3):
+        partial = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as file:
+                partial = Path(file.name)
+                with urllib.request.urlopen(GEOID_URL, context=context, timeout=60) as response:
+                    shutil.copyfileobj(response, file)
+            with rasterio.open(partial) as dataset:
+                if dataset.count != 1 or dataset.crs != rasterio.crs.CRS.from_epsg(4326):
+                    raise ValueError("Invalid EGM2008 grid")
+                if dataset.width < 2 or dataset.height < 2:
+                    raise ValueError("Invalid EGM2008 grid dimensions")
+            os.replace(partial, path)
+            return path
+        except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+            if attempt == 2:
+                raise RuntimeError(
+                    f"Cannot download {GEOID_URL}. Check HTTPS/proxy settings, "
+                    "CA_BUNDLE, or provide GEOID_FILE."
+                ) from error
+            time.sleep(2 ** attempt)
+        finally:
+            if partial is not None:
+                partial.unlink(missing_ok=True)
 
 
 def geoid_height(latitude, longitude):
     """EGM2008 geoid height N [m] above the WGS84 ellipsoid on a latitude x longitude grid.
     Ellipsoidal height = height above sea level + N."""
-    ensure_geoid_grid()
-
-    transformer = Transformer.from_crs(
-        "EPSG:4326+3855",        # WGS84 latitude/longitude + EGM2008 (sea-level) height
-        "EPSG:4979",             # WGS84 latitude/longitude/ellipsoidal height
-        always_xy=True,          # Arguments in (longitude, latitude) order
-        only_best=True,
-        allow_ballpark=False,
+    path = ensure_geoid_grid()
+    # PROJ pipeline uses the selected grid directly, without implicit network access.
+    transformer = Transformer.from_pipeline(
+        '+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad '
+        f'+step +proj=vgridshift +grids="{path.as_posix()}" +multiplier=1 '
+        '+step +proj=unitconvert +xy_in=rad +xy_out=deg'
     )
 
     lon, lat = np.meshgrid(longitude, latitude)
