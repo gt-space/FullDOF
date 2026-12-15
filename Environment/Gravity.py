@@ -9,13 +9,13 @@ from Vehicle import (
     Vehicle,
     POSITION_ECEF,
     GRAVITY,
+    EARTH_RATE,
 )
 from .Earth import (
     ROTATION_LAUNCH_TO_ECEF,
     SEMI_MAJOR_AXIS,
     GRAVITATIONAL_PARAMETER,
     J2,
-    EARTH_RATE,
 )
 
 

@@ -1,3 +1,7 @@
+# ---- Earth Rotation ---- #
+EARTH_ROTATION          = True
+
+
 # ---- Position ---- #
 POSITION                = [0.0, 0.0, 0.0]
 
