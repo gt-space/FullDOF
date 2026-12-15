@@ -1,4 +1,6 @@
 from fullflow import (
+    State,
+    StateArray,
     Balance,
     CompressibleOrifice,
     DischargeCoefficient,
@@ -30,6 +32,11 @@ from Vehicle import (
     FUEL_TANK_ULLAGE_DENSITY,
     OX_TANK_LIQUID_DENSITY,
     FUEL_TANK_LIQUID_DENSITY,
+    OX_TANK_SURFACE_OFFSET,
+    FUEL_TANK_SURFACE_OFFSET,
+    OX_HEAD_PRESSURE,
+    FUEL_HEAD_PRESSURE,
+    LIQUID_SETTLING_DIRECTION_BODY,
     OX_RELIEF_STATE,
     FUEL_RELIEF_STATE,
     OMV_STATE,
@@ -38,7 +45,9 @@ from Vehicle import (
     FUEL_INJECTOR_MANIFOLD_PRESSURE,
     OX_SYSTEM_MASS_FLOW,
     FUEL_SYSTEM_MASS_FLOW,
-    AMBIENT_PRESSURE
+    AMBIENT_PRESSURE,
+    ACCELERATION,
+    GRAVITY,
 )
 from .Pressurization import (
     OX_PRESSURANT_FLOW,
@@ -46,6 +55,7 @@ from .Pressurization import (
     OX_PRESSURANT_TOTAL_ENTHALPY,
     FUEL_PRESSURANT_TOTAL_ENTHALPY,
 )
+from .HeadPressure import HeadPressure
 
 
 # ---- Property Maps ---- #
@@ -162,6 +172,36 @@ FuelTankLiquid = Volume(
     mass_flow_out=FUEL_SYSTEM_MASS_FLOW,
 )
 
+# What the liquid feels: acceleration minus gravity (only its magnitude is used).
+EFFECTIVE_ACCELERATION = StateArray([State() for _ in range(3)])
+EFFECTIVE_ACCELERATION <<= ACCELERATION - GRAVITY
+
+# FIXME: Fix the dependency of head pressure on velocity.derivative
+'''
+# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
+OxHeadPressure = HeadPressure(
+    "Ox Head Pressure",
+    Vehicle,
+    position_body=CONFIG.OX_TANK_OUTLET_POSITION_BODY,
+    density=OX_TANK_LIQUID_DENSITY,
+    settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
+    effective_acceleration=EFFECTIVE_ACCELERATION,
+    surface_offset=OX_TANK_SURFACE_OFFSET,
+    delta_pressure=OX_HEAD_PRESSURE,
+)
+
+# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
+FuelHeadPressure = HeadPressure(
+    "Fuel Head Pressure",
+    Vehicle,
+    position_body=CONFIG.FUEL_TANK_OUTLET_POSITION_BODY,
+    density=FUEL_TANK_LIQUID_DENSITY,
+    settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
+    effective_acceleration=EFFECTIVE_ACCELERATION,
+    surface_offset=FUEL_TANK_SURFACE_OFFSET,
+    delta_pressure=FUEL_HEAD_PRESSURE,
+)
+'''
 
 OxUllageBalance = Balance(
     "Ox Liquid Surface Pressure Balance",
@@ -208,7 +248,7 @@ FuelRelief = CompressibleOrifice(
 FuelSystem = DischargeCoefficient(
     "Fuel System CdA",
     Vehicle,
-    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE,
+    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE, # + FUEL_HEAD_PRESSURE,
     downstream_pressure=FUEL_INJECTOR_MANIFOLD_PRESSURE,
     density=TankFuel.density,
     discharge_coefficient=FMV_STATE,
@@ -219,7 +259,7 @@ FuelSystem = DischargeCoefficient(
 OxSystem = DischargeCoefficient(
     "Ox System CdA",
     Vehicle,
-    upstream_pressure=OX_TANK_LIQUID_PRESSURE,
+    upstream_pressure=OX_TANK_LIQUID_PRESSURE, # + OX_HEAD_PRESSURE,
     downstream_pressure=OX_INJECTOR_MANIFOLD_PRESSURE,
     density=TankOx.density,
     discharge_coefficient=OMV_STATE,
