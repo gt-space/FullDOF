@@ -140,7 +140,7 @@ FuelUllage = Volume(
     mass=FUEL_TANK_ULLAGE_MASS,
 )
 
-
+# TODO(saaketh, 2027-02-01, !low): Add ox passthrough volume/inertia and head pressure point
 OxTankLiquid = Volume(
     "Ox Tank Liquid Node",
     Vehicle,
@@ -151,6 +151,7 @@ OxTankLiquid = Volume(
     mass_flow_out=OX_SYSTEM_MASS_FLOW,
 )
 
+# TODO(saaketh, 2027-02-01, !low): Add fuel main line volume/inertia and head pressure point
 FuelTankLiquid = Volume(
     "Fuel Tank Liquid Node",
     Vehicle,
