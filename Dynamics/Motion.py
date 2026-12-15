@@ -1,5 +1,8 @@
 import numpy as np
-from fullflow import State, StateArray
+from fullflow import (
+    State,
+    StateArray,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
@@ -23,7 +26,6 @@ from Vehicle import (
     CG_WET_BODY,
     FORCE_BODY,
     GROUND_SUPPORT_ACTIVE,
-    FORCE_INERTIAL,
     MOMENT_BODY,
     THRUST,
     GRAVITY,
@@ -66,11 +68,7 @@ ROTATION_BODY_TO_INERTIAL <<= lambda: (
 
 
 # ---- Gravity ---- #
-GRAVITY_INERTIAL = GRAVITY
-GRAVITY_BODY = ROTATION_BODY_TO_INERTIAL.T @ GRAVITY_INERTIAL
-
-FORCE_INERTIAL <<= WET_MASS * GRAVITY_INERTIAL
-WEIGHT_BODY = WET_MASS * GRAVITY_BODY
+WEIGHT_BODY = WET_MASS * (ROTATION_BODY_TO_INERTIAL.T @ GRAVITY)
 
 
 # ---- Thrust ---- #

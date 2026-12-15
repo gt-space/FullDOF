@@ -318,12 +318,10 @@ def generate():
             "height_sampling": "block means",
             "resolution_arcsec": RESOLUTION,
             "half_width_m": HALF_WIDTH,
-            "pad_latitude_deg": pad_lat,
-            "pad_longitude_deg": pad_lon,
             "pad_height_msl_m": pad_msl,
             "pad_geoid_height_m": pad_geoid,
-            "pad_height_m": pad_height,
         },
+        datasets={"pad/position": [pad_lat, pad_lon, pad_height]},
     )
     print(f"Wrote {FILENAME}")
     return FILENAME

@@ -42,6 +42,11 @@ FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 
 
 
+# ---- Terrain Map ---- #
+TERRAIN_MAP = fplt.open(CONFIG.TERRAIN_MAP)
+
+
+
 # ============================================================================
 # Dynamics
 # ============================================================================
@@ -91,10 +96,6 @@ ANGULAR_ACCELERATION = StateArray([State() for _ in range(3)])
 
 # ---- Ground Support ---- #
 GROUND_SUPPORT_ACTIVE = State(CONFIG.GROUND_SUPPORT_ACTIVE)
-
-# ---- Inertial Frame: Forces [N] ---- #
-FORCE_INERTIAL = StateArray([State() for _ in range(3)])
-FX_INERTIAL, FY_INERTIAL, FZ_INERTIAL = FORCE_INERTIAL
 
 # ---- Body Frame: Forces [N] ---- #
 FORCE_BODY = StateArray([State() for _ in range(3)])

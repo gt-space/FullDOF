@@ -7,27 +7,7 @@ import h5py
 import numpy as np
 
 
-def read_metadata(filename, group):
-    with h5py.File(filename, "r") as file:
-        return json.loads(file[group].attrs["metadata"])
-
-
-def read_pad_height(filename, group, latitude, longitude):
-    metadata = read_metadata(filename, group)
-    if metadata.get("height_reference") != "WGS84 ellipsoid":
-        raise ValueError("Terrain map has an incompatible height reference; regenerate it.")
-
-    location = [metadata["pad_latitude_deg"], metadata["pad_longitude_deg"]]
-    if not np.allclose(location, [latitude, longitude], rtol=0.0, atol=1e-8):
-        raise ValueError("Terrain map launch location differs from configuration; regenerate it.")
-
-    height = float(metadata["pad_height_m"])
-    if not np.isfinite(height):
-        raise ValueError("Invalid terrain map pad height")
-    return height
-
-
-def write_map(filename, group, axes, outputs, metadata):
+def write_map(filename, group, axes, outputs, metadata, datasets=None):
     """Write a rectangular-grid map in one shot, in the same layout as fullplot.generate_map
     (readable by fullflow Map.from_hdf5). axes: list of (name, values, units); outputs: {name: array}.
     Writes a temporary file and renames it at the end, so a failed run never leaves a partial map."""
@@ -69,5 +49,8 @@ def write_map(filename, group, axes, outputs, metadata):
             map_group.create_dataset(f"outputs/{name}", data=values, compression="gzip", shuffle=True)
 
         map_group.create_dataset("status/success", data=np.ones(shape, dtype=bool), compression="gzip")
+
+        for name, values in (datasets or {}).items():
+            file.create_dataset(name, data=values)
 
     os.replace(temporary, filename)

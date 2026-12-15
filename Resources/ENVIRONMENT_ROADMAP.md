@@ -30,8 +30,7 @@ launch-site inputs are latitude and longitude.
 - Merge Copernicus tiles onto a 1 arcsec grid with Rasterio.
 - Block-average to the 15 arcsec map grid.
 - Convert sea-level heights to ellipsoidal heights with EGM2008 (grid auto-downloaded once).
-- Pad height estimated from the fine DEM grid (bilinear), stored in map metadata with the
-  pad lat/lon it was computed for (`pad_height_m`).
+- Pad height estimated from the fine DEM grid (bilinear), stored as `pad/position` (latitude [deg], longitude [deg], ellipsoidal height [m]).
 - Map: `height(latitude, longitude)` [m above ellipsoid].
 - Config: `TERRAIN_MAP`, `TERRAIN_GROUP` in `CONFIGURATION/MAPS.py`.
 - Write compressed arrays with h5py in the FullPlot rectangular-grid map schema.
@@ -39,7 +38,7 @@ launch-site inputs are latitude and longitude.
 - Check the fine-grid pad height against the block-averaged map value; they may differ.
 
 ### 3. `Environment/Earth.py`: launch site
-- Read pad ground height from the terrain map metadata; error if its lat/lon differ from config.
+- Read `pad/position` through the FullPlot terrain map handle in Vehicle.py; error if its lat/lon differ from config.
 - Pad ECEF position: $\mathbf r_{pad} = \mathbf r_E(\phi_0, \lambda_0, h_{pad})$.
 - Launch-frame rotation: $C_{E\leftarrow L} = [\hat e\ \hat n\ \hat u]$ at the pad.
 - Earth rate in launch-frame axes: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
@@ -54,7 +53,7 @@ launch-site inputs are latitude and longitude.
 - Note: launch-frame Z is not altitude (ground is ~183 m below Z = 0 at 30 mi).
 
 ### 5. Gravity
-- `gravitation` (J2) and `centrifugal` added to `Earth.py`.
+- Compute gravitation (J2) and centrifugal acceleration directly in `Gravity.py` using Earth constants.
 - `Environment/Gravity.py`: $\mathbf g_L = C_{E\leftarrow L}^T[\mathbf g_{J_2}(\mathbf r_E) + \omega_E^2(x, y, 0)]$.
 - `GRAVITY` becomes a 3-vector in the launch frame; `Motion.py` uses it directly.
 - `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).

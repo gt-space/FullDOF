@@ -1,6 +1,3 @@
-import json
-
-import h5py
 import numpy as np
 from fullflow import (
     Component,
@@ -13,6 +10,7 @@ from fullflow import (
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    TERRAIN_MAP,
     POSITION,
     POSITION_ECEF,
     LATITUDE,
@@ -40,7 +38,6 @@ def geodetic_to_ecef(latitude_deg, longitude_deg, height):
     latitude = np.deg2rad(latitude_deg)
     longitude = np.deg2rad(longitude_deg)
 
-    # Prime-vertical radius of curvature
     N = SEMI_MAJOR_AXIS / np.sqrt(1.0 - ECCENTRICITY_SQUARED * np.sin(latitude)**2)
 
     return np.array([
@@ -52,8 +49,7 @@ def geodetic_to_ecef(latitude_deg, longitude_deg, height):
 
 # ---- Local ENU to ECEF ---- #
 def enu_to_ecef_matrix(latitude_deg, longitude_deg):
-    """Rotation matrix from local East-North-Up axes to ECEF axes.
-    Columns are the East, North, and Up unit vectors written in ECEF."""
+    """Rotation from launch ENU to ECEF."""
     latitude = np.deg2rad(latitude_deg)
     longitude = np.deg2rad(longitude_deg)
 
@@ -93,42 +89,14 @@ def ecef_to_geodetic(position):
     return np.rad2deg(latitude), np.rad2deg(longitude), height
 
 
-def gravitation(position):
-    x, y, z = np.asarray(position, dtype=float)
-    radius = np.linalg.norm(position)
-    if not np.isfinite(radius) or radius == 0.0:
-        raise ValueError("Invalid position for gravity")
-
-    q = 1.5 * J2 * (SEMI_MAJOR_AXIS / radius)**2
-    t = 5.0 * (z / radius)**2
-    return -GRAVITATIONAL_PARAMETER / radius**3 * np.array([
-        x * (1.0 + q * (1.0 - t)),
-        y * (1.0 + q * (1.0 - t)),
-        z * (1.0 + q * (3.0 - t)),
-    ])
-
-
-def centrifugal(position):
-    x, y, _ = np.asarray(position, dtype=float)
-    return EARTH_RATE**2 * np.array([x, y, 0.0])
-
-
 # ---- Launch Site ---- #
-with h5py.File(CONFIG.TERRAIN_MAP, "r") as file:
-    metadata = json.loads(file[CONFIG.TERRAIN_GROUP].attrs["metadata"])
+PAD_LATITUDE, PAD_LONGITUDE, PAD_HEIGHT = TERRAIN_MAP.read("pad/position")
 
-if not np.allclose(
-    [metadata["pad_latitude_deg"], metadata["pad_longitude_deg"]],
-    [CONFIG.LATITUDE, CONFIG.LONGITUDE],
-    rtol=0.0,
-    atol=1e-8,
-):
-    raise ValueError("Terrain map launch location differs from configuration; regenerate it.")
+if not np.allclose([PAD_LATITUDE, PAD_LONGITUDE], [CONFIG.LATITUDE, CONFIG.LONGITUDE], rtol=0, atol=1e-8):
+    raise ValueError("Terrain map launch location differs from configuration.")
 
-PAD_HEIGHT = float(metadata["pad_height_m"])
-
-PAD_POSITION_ECEF = geodetic_to_ecef(CONFIG.LATITUDE, CONFIG.LONGITUDE, PAD_HEIGHT)
-ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(CONFIG.LATITUDE, CONFIG.LONGITUDE)
+PAD_POSITION_ECEF = geodetic_to_ecef(PAD_LATITUDE, PAD_LONGITUDE, PAD_HEIGHT)
+ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(PAD_LATITUDE, PAD_LONGITUDE)
 EARTH_RATE_LAUNCH = ROTATION_LAUNCH_TO_ECEF.T @ np.array([0.0, 0.0, EARTH_RATE])
 
 
@@ -178,7 +146,10 @@ Terrain = Map.from_hdf5(
     Vehicle,
     CONFIG.TERRAIN_MAP,
     group=CONFIG.TERRAIN_GROUP,
-    inputs={"latitude": LATITUDE, "longitude": LONGITUDE},
+    inputs={
+        "latitude": LATITUDE,
+        "longitude": LONGITUDE,
+    },
     extrapolate=False,
 )
 

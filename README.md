@@ -16,7 +16,7 @@ It's recommended that you create a [virtual environment](https://docs.python.org
 
 ### Terrain maps
 
-Run `python TerrainMapGenerator.py` from the repository root. Terrain map generation uses Copernicus GLO-30 and EGM2008. No account or API key is required. Existing HDF5 maps can be read offline.
+Run `python TerrainMapGenerator.py` from the repository root. Terrain map generation uses Copernicus GLO-30 and EGM2008. No account or API key is required. Existing HDF5 maps can be read offline. Terrain maps include the fine-resolution pad coordinates in the numeric dataset `pad/position` (latitude, longitude, ellipsoidal height). Regenerate terrain maps that predate this dataset, or copy the existing pad metadata into it once.
 
 By default, DEM tiles are read over HTTPS and the geoid grid is downloaded once. On restricted networks, set `CA_BUNDLE` in the generator to an IT-provided PEM certificate bundle if required. Standard proxy environment variables are supported by the underlying HTTP clients; SSL verification remains enabled. On macOS, the Python.org installer also provides Install Certificates.command.
 

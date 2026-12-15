@@ -9,10 +9,7 @@ import numpy as np
 from scipy.constants import (
     Boltzmann,
 )
-from MapData import (
-    read_pad_height,
-    write_map,
-)
+from MapData import write_map
 
 import CONFIGURATION as CONFIG
 
@@ -57,23 +54,25 @@ def generate():
     # pymsis interprets naive datetime values as UTC.
     msis_time = utc_time.replace(tzinfo=None)
 
-    root = Path(__file__).resolve().parent
-    pad_height = read_pad_height(
-        root / CONFIG.TERRAIN_MAP, CONFIG.TERRAIN_GROUP, CONFIG.LATITUDE, CONFIG.LONGITUDE,
-    )
     if (not np.isfinite([MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION,
                          LATITUDE_RESOLUTION, LONGITUDE_RESOLUTION]).all()
             or min(ALTITUDE_RESOLUTION, LATITUDE_RESOLUTION, LONGITUDE_RESOLUTION) <= 0.0
-            or MAX_ALTITUDE <= MIN_ALTITUDE
-            or not MIN_ALTITUDE <= pad_height <= MAX_ALTITUDE):
+            or MAX_ALTITUDE <= MIN_ALTITUDE):
         raise ValueError("Invalid atmosphere bounds or resolution.")
 
-    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION), MAX_ALTITUDE))
+    root = Path(__file__).resolve().parent
     with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
+        pad_lat, pad_lon, pad_height = file["pad/position"][()]
         axes = file[CONFIG.TERRAIN_GROUP]["axes"]
         latitude = horizontal_axis(axes["latitude"], LATITUDE_RESOLUTION)
         longitude = horizontal_axis(axes["longitude"], LONGITUDE_RESOLUTION)
 
+    if not np.allclose([pad_lat, pad_lon], [CONFIG.LATITUDE, CONFIG.LONGITUDE], rtol=0, atol=1e-8):
+        raise ValueError("Terrain map launch location differs from configuration.")
+    if not MIN_ALTITUDE <= pad_height <= MAX_ALTITUDE:
+        raise ValueError("Atmosphere altitude bounds do not include the pad.")
+
+    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION), MAX_ALTITUDE))
     if SPACE_WEATHER not in ("auto", "assumed"):
         raise ValueError('SPACE_WEATHER must be "auto" or "assumed".')
 

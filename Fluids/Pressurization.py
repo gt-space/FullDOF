@@ -1,4 +1,3 @@
-import fullplot as fplt
 from fullflow import (
     CompressibleOrifice,
     Map,
