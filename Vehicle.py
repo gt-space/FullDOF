@@ -53,9 +53,8 @@ X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
 POSITION_ECEF = StateArray.full((3,), 0.0)
 LATITUDE = State(CONFIG.LATITUDE)
 LONGITUDE = State(CONFIG.LONGITUDE)
-GEODETIC_ALTITUDE = State()
-GROUND_HEIGHT = State()
 ALTITUDE = State()
+GROUND_HEIGHT = State()
 HEIGHT_ABOVE_GROUND = State()
 
 # ---- Inertial Frame: Velocity [m/s] ---- #
@@ -276,7 +275,6 @@ Vehicle.track("Altitude [km]", ALTITUDE / kilo)
 Vehicle.track("Position ECEF [km]", POSITION_ECEF / kilo)
 Vehicle.track("Latitude [deg]", LATITUDE)
 Vehicle.track("Longitude [deg]", LONGITUDE)
-Vehicle.track("Geodetic Altitude [m]", GEODETIC_ALTITUDE)
 Vehicle.track("Ground Height [m]", GROUND_HEIGHT)
 Vehicle.track("Height Above Ground [m]", HEIGHT_ABOVE_GROUND)
 

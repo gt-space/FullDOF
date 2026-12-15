@@ -23,7 +23,7 @@ launch-site inputs are latitude and longitude.
 ## Steps
 
 ### 1. WGS84 geometry
-`Environment/WGS84.py`: WGS84 constants, geodetic <-> ECEF, local ENU -> ECEF matrix.
+`Environment/Earth.py`: WGS84 constants, geodetic <-> ECEF, local ENU -> ECEF matrix.
 
 ### 2. Terrain map generator
 `TerrainMapGenerator.py` (repo root), writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
@@ -45,16 +45,16 @@ launch-site inputs are latitude and longitude.
 - Earth rate in launch-frame axes: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
 
 ### 4. Vehicle position each step (Earth.py)
-- ECEF -> geodetic added to `WGS84.py` (fixed-point latitude iteration).
+- ECEF -> geodetic added to `Earth.py` (fixed-point latitude iteration).
 - Component: launch-frame `POSITION` -> `POSITION_ECEF`, `LATITUDE`, `LONGITUDE`,
-  `GEODETIC_ALTITUDE` ($\mathbf r_E = \mathbf r_{pad} + C_{E\leftarrow L}\mathbf r_L$).
+  `ALTITUDE` ($\mathbf r_E = \mathbf r_{pad} + C_{E\leftarrow L}\mathbf r_L$).
 - Terrain `Map` in `Earth.py` on (latitude, longitude) -> ground height under the vehicle.
-- `ALTITUDE` = height above pad; height above ground $h_{AGL} = h - h_{ground}(\phi, \lambda)$.
+- `ALTITUDE` = WGS84 ellipsoidal height; height above ground $h_{AGL} = h - h_{ground}(\phi, \lambda)$.
 - Tracks: launch-frame position, latitude, longitude, altitudes.
 - Note: launch-frame Z is not altitude (ground is ~183 m below Z = 0 at 30 mi).
 
 ### 5. Gravity
-- `gravitation` (J2) and `centrifugal` added to `WGS84.py`.
+- `gravitation` (J2) and `centrifugal` added to `Earth.py`.
 - `Environment/Gravity.py`: $\mathbf g_L = C_{E\leftarrow L}^T[\mathbf g_{J_2}(\mathbf r_E) + \omega_E^2(x, y, 0)]$.
 - `GRAVITY` becomes a 3-vector in the launch frame; `Motion.py` uses it directly.
 - `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).
@@ -78,7 +78,7 @@ launch-site inputs are latitude and longitude.
 - **Rail constraint:** keep the vehicle on the rail until it fully leaves it; also sets the
   true starting CG height above the ground.
 - **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
-- **Atmosphere map upgrade:** axes (geodetic altitude, latitude, longitude); outputs
-  P, T, rho, R, gamma, speed of sound, viscosity, mean free path, wind ENU; optional
-  sounding blend. The current one-dimensional atmosphere map uses WGS84 ellipsoidal
-  altitude and no gravity output; launch elevation comes from the terrain map.
+- **Atmosphere map:** axes (geodetic altitude, latitude, longitude), evaluated at the
+  configured launch time. Horizontal coverage follows the terrain map. Current
+  outputs: P, T, rho. Later: R, gamma, speed of sound, viscosity, mean free path,
+  wind ENU and optional sounding blend.

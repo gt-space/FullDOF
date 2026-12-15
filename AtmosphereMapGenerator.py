@@ -1,14 +1,18 @@
-"""Generate an NRLMSIS atmosphere map on WGS84 ellipsoidal height."""
+"""Generate an NRLMSIS atmosphere map at a fixed time on a geodetic grid."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import h5py
 import numpy as np
 from scipy.constants import (
     Boltzmann,
 )
-from MapData import read_pad_height, write_map
+from MapData import (
+    read_pad_height,
+    write_map,
+)
 
 import CONFIGURATION as CONFIG
 
@@ -16,7 +20,9 @@ import CONFIGURATION as CONFIG
 # ---- Map Settings ---- #
 MIN_ALTITUDE = 0.0
 MAX_ALTITUDE = 200000.0
-RESOLUTION = 100.0
+ALTITUDE_RESOLUTION = 100.0
+LATITUDE_RESOLUTION = 0.25
+LONGITUDE_RESOLUTION = 0.25
 
 # ---- Space Weather ---- #
 SPACE_WEATHER = "auto"  # "auto" or "assumed"
@@ -24,6 +30,11 @@ F107 = 150.0
 F107A = 150.0
 AP = 4.0
 HISTORICAL_DATA_DELAY = timedelta(days=45)
+
+
+def horizontal_axis(values, resolution):
+    lower, upper = float(values[0]), float(values[-1])
+    return np.linspace(lower, upper, max(2, int(np.ceil((upper - lower) / resolution)) + 1))
 
 
 def generate():
@@ -34,7 +45,7 @@ def generate():
     except ImportError as error:
         raise RuntimeError(
             "Atmosphere map generation requires pymsis. Install it on a "
-            "supported platform, or use a pre-generated ATMOSPHERE_MAPS.h5."
+            "supported platform, or use a pre-generated ATMOSPHERE_MAP.h5."
         ) from error
 
     local_time = datetime(
@@ -50,12 +61,18 @@ def generate():
     pad_height = read_pad_height(
         root / CONFIG.TERRAIN_MAP, CONFIG.TERRAIN_GROUP, CONFIG.LATITUDE, CONFIG.LONGITUDE,
     )
-    if (not np.isfinite([MIN_ALTITUDE, MAX_ALTITUDE, RESOLUTION]).all()
-            or RESOLUTION <= 0.0 or MAX_ALTITUDE <= MIN_ALTITUDE
+    if (not np.isfinite([MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION,
+                         LATITUDE_RESOLUTION, LONGITUDE_RESOLUTION]).all()
+            or min(ALTITUDE_RESOLUTION, LATITUDE_RESOLUTION, LONGITUDE_RESOLUTION) <= 0.0
+            or MAX_ALTITUDE <= MIN_ALTITUDE
             or not MIN_ALTITUDE <= pad_height <= MAX_ALTITUDE):
-        raise ValueError("Invalid atmosphere altitude range or resolution; range must include the pad.")
+        raise ValueError("Invalid atmosphere bounds or resolution.")
 
-    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, RESOLUTION), MAX_ALTITUDE))
+    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION), MAX_ALTITUDE))
+    with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
+        axes = file[CONFIG.TERRAIN_GROUP]["axes"]
+        latitude = horizontal_axis(axes["latitude"], LATITUDE_RESOLUTION)
+        longitude = horizontal_axis(axes["longitude"], LONGITUDE_RESOLUTION)
 
     if SPACE_WEATHER not in ("auto", "assumed"):
         raise ValueError('SPACE_WEATHER must be "auto" or "assumed".')
@@ -88,13 +105,13 @@ def generate():
 
     print(f"Launch time (UTC): {utc_time.isoformat()}")
     print(f"Space weather: {solar_source} (F107={f107[0]:g}, F107A={f107a[0]:g}, Ap={ap[0, 0]:g})")
-    print(f"Computing NRLMSIS 2.1 profile at {len(altitude)} altitudes...")
+    print(f"Computing NRLMSIS 2.1 grid: {len(altitude)} x {len(latitude)} x {len(longitude)}")
 
     # A single vectorized MSIS call at converted WGS84 geodetic heights [km].
     result = pymsis.calculate(
         dates=[msis_time],
-        lons=[float(CONFIG.LONGITUDE)],
-        lats=[float(CONFIG.LATITUDE)],
+        lons=longitude,
+        lats=latitude,
         alts=altitude / 1000.0,
         f107s=f107,
         f107as=f107a,
@@ -103,21 +120,24 @@ def generate():
         geomagnetic_activity=1,  # Use daily Ap, rather than a hypothetical 3-hour history.
     )
     result = np.asarray(result, dtype=float)
-    if result.size != len(altitude) * len(Variable):
-        raise ValueError(f"Unexpected pymsis result shape: {result.shape}")
-    result = result.reshape(len(altitude), len(Variable))
+    shape = (1, len(longitude), len(latitude), len(altitude), len(Variable))
+    if result.shape != shape:
+        raise ValueError(f"Unexpected pymsis result shape: {result.shape}, expected {shape}")
 
-    density = result[:, Variable.MASS_DENSITY]
-    temperature = result[:, Variable.TEMPERATURE]
+    # pymsis: (time, longitude, latitude, altitude, variable).
+    # HDF5: (altitude, latitude, longitude, variable).
+    result = result[0].transpose(2, 1, 0, 3)
+    density = result[..., Variable.MASS_DENSITY]
+    temperature = result[..., Variable.TEMPERATURE]
 
     # Neutral species number densities (m^-3). Anomalous energetic oxygen is
     # excluded from ideal-gas thermal pressure, as it isn't in thermal equilibrium.
     species = [Variable.N2, Variable.O2, Variable.O, Variable.HE,
                Variable.H, Variable.AR, Variable.N, Variable.NO]
-    number_densities = result[:, species]
+    number_densities = result[..., species]
     if np.isinf(number_densities).any() or (number_densities < 0).any():
         raise ValueError("NRLMSIS returned invalid species number densities.")
-    number_density = np.nan_to_num(number_densities, nan=0.0).sum(axis=1)
+    number_density = np.nan_to_num(number_densities, nan=0.0).sum(axis=-1)
     pressure = Boltzmann * temperature * number_density
 
     if (not np.isfinite(density).all() or not np.isfinite(temperature).all()
@@ -129,7 +149,11 @@ def generate():
     write_map(
         filename,
         CONFIG.ATMOSPHERE_GROUP,
-        axes=[("altitude", altitude, "m")],
+        axes=[
+            ("altitude", altitude, "m"),
+            ("latitude", latitude, "deg"),
+            ("longitude", longitude, "deg"),
+        ],
         outputs={"pressure": pressure, "temperature": temperature, "density": density},
         metadata={
             "model": "NRLMSIS 2.1",
@@ -139,7 +163,9 @@ def generate():
             "longitude_geodetic_deg": float(CONFIG.LONGITUDE),
             "altitude_reference": "WGS84 ellipsoid",
             "launch_height_wgs84_m": pad_height,
-            "resolution_m": RESOLUTION,
+            "altitude_resolution_m": ALTITUDE_RESOLUTION,
+            "latitude_resolution_deg": float(latitude[1] - latitude[0]),
+            "longitude_resolution_deg": float(longitude[1] - longitude[0]),
             "solar_source": solar_source,
             "f107_previous_day": f107.tolist(),
             "f107a_centered_81_day": f107a.tolist(),

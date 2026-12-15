@@ -24,7 +24,7 @@ For offline generation, set `DEM_DIRECTORY` to a directory containing the origin
 
 ### Atmosphere maps
 
-Run `python AtmosphereMapGenerator.py` after generating a terrain map for the configured launch location. The atmosphere map uses WGS84 ellipsoidal height; regenerate older launch-relative atmosphere maps before running Flight.py. Map resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
+Run `python AtmosphereMapGenerator.py` after generating a terrain map for the configured launch location. The atmosphere map uses altitude (WGS84 ellipsoidal height), latitude and longitude at the configured launch time. Horizontal bounds follow the terrain map, with independent atmosphere grid spacing. Regenerate the atmosphere map when the launch time or terrain region changes, or when replacing an older one-dimensional map. Grid resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
 
 ### HDF5 Files
 
