@@ -1,0 +1,88 @@
+# CHANGE TERRAIN MAP GENERATOR TO USE FULLPLOT
+
+May require changing fullplot
+
+# Environment Roadmap: Earth, Terrain, Gravity, and Frames
+
+Goal: put the vehicle on a round, rotating WGS84 Earth with real terrain, so the only
+launch-site inputs are latitude and longitude.
+
+## Decisions
+
+- **Integration frame:** the Earth-fixed launch frame (East-North-Up axes at the pad,
+  origin at the pad). Same `POSITION` convention as today. Rotation is handled with
+  Coriolis terms instead of integrating in ECI, so the pad, rail, wind, air-relative
+  velocity, and plots stay simple.
+- **Gravity:** analytic WGS84 point mass + J2, plus centrifugal (plumb-line gravity),
+  as a vector. No gravity map. Higher harmonics (J3-J6, EGM2008) change a 130 km
+  apogee impact by ~2-25 m and are not worth it.
+- **Heights:** everything in the sim is measured above the WGS84 ellipsoid.
+  Sea-level heights are converted with the EGM2008 geoid: $h = H_{MSL} + N_g$.
+- **Terrain:** Copernicus GLO-30 DEM (30 m, heights above EGM2008), block-averaged
+  to 15 arcsec (~460 x 350 m) over +/-80 km, stored as ground height above the ellipsoid.
+- **File placement:** environment code in `Environment/`; user inputs in
+  `CONFIGURATION/`; map generators are self-contained in the repo root and never
+  import `Environment` (its `__init__` loads the maps).
+
+## Steps
+
+### 1. WGS84 geometry - DONE
+`Environment/WGS84.py`: WGS84 constants, geodetic -> ECEF, local ENU -> ECEF matrix.
+
+### 2. Terrain map generator - IN PROGRESS
+`TerrainMapGenerator.py` (repo root), writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
+- Read Copernicus tiles over the box on the DEM's own 1 arcsec grid.
+- Block-average to the 15 arcsec map grid.
+- Convert sea-level heights to ellipsoidal heights with EGM2008 (grid auto-downloaded once).
+- Exact pad height from full-resolution DEM (bilinear), stored in map metadata with the
+  pad lat/lon it was computed for.
+- Map: `ground_height(latitude, longitude)` [m above ellipsoid].
+- Config: `TERRAIN_MAP`, `TERRAIN_GROUP` in `CONFIGURATION/MAPS.py`.
+- Requirements (maps only): `rasterio`, `pyproj`.
+- Check: `test.py` reads the map, compares the fullflow `Map` value at the pad with the
+  exact pad value, and plots the terrain.
+
+### 3. `Environment/Earth.py`: launch site
+- Read pad ground height from the terrain map metadata; error if its lat/lon differ from config.
+- Pad ECEF position: $\mathbf r_{pad} = \mathbf r_E(\phi_0, \lambda_0, h_{pad})$.
+- Launch-frame rotation: $C_{E\leftarrow L} = [\hat e\ \hat n\ \hat u]$ at the pad.
+- Earth rate in launch-frame axes: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
+
+### 4. Vehicle position each step
+- ECEF -> geodetic added to `WGS84.py` (fixed-point latitude iteration).
+- Component: launch-frame `POSITION` -> `POSITION_ECEF`, `LATITUDE`, `LONGITUDE`,
+  `GEODETIC_ALTITUDE` ($\mathbf r_E = \mathbf r_{pad} + C_{E\leftarrow L}\mathbf r_L$).
+- Terrain `Map` on (latitude, longitude) -> ground height under the vehicle.
+- `ALTITUDE` = height above pad; height above ground $h_{AGL} = h - h_{ground}(\phi, \lambda)$.
+- Tracks: launch-frame position, latitude, longitude, altitudes.
+- Note: launch-frame Z is not altitude (ground is ~183 m below Z = 0 at 30 mi).
+
+### 5. Gravity
+- `gravitation` (J2) and `centrifugal` added to `WGS84.py`.
+- `Environment/Gravity.py`: $\mathbf g_L = C_{E\leftarrow L}^T[\mathbf g_{J_2}(\mathbf r_E) + \omega_E^2(x, y, 0)]$.
+- `GRAVITY` becomes a 3-vector in the launch frame; `Motion.py` uses it directly.
+- `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).
+- After this step: round, non-rotating Earth works end to end.
+
+### 6. Earth rotation (Coriolis)
+- `Dynamics/Coriolis.py` component, body axes, about the dry-CG reference point:
+  - $\mathbf F = -2\,\boldsymbol\Omega_B\times\mathbf P$
+  - $\mathbf M = 2(I\boldsymbol\Omega_B)\times\boldsymbol\omega - \mathrm{tr}(I)\,\boldsymbol\Omega_B\times\boldsymbol\omega - 2\,\mathbf h\times(\boldsymbol\Omega_B\times\mathbf v)$
+- `EARTH_ROTATION` config switch: False sets $\boldsymbol\Omega = 0$ (drops Coriolis only;
+  gravity stays plumb-line).
+- `ANGULAR_VELOCITY` becomes rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
+
+### 7. Verification
+- On the pad: gravity ~ [0, 0, -9.799] m/s^2, position stays at zero during the hold.
+- Altitude/terrain: AGL at liftoff ~ 0; tracks consistent with the terrain map.
+- Rotation on vs off: a ~130 km apogee shot should land ~3 km apart (mostly westward).
+
+## Later
+
+- **Rail constraint:** keep the vehicle on the rail until it fully leaves it; also sets the
+  true starting CG height above the ground.
+- **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
+- **Atmosphere map upgrade:** axes (geodetic altitude, latitude, longitude); outputs
+  P, T, rho, R, gamma, speed of sound, viscosity, mean free path, wind ENU; optional
+  sounding blend. Then remove `ELEVATION` from config (it is only used by the current
+  `AtmosphereMapGenerator.py`).

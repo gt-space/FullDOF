@@ -10,4 +10,6 @@ scipy
 pymsis>=0.13.0
 thermoprop>=2.1.2
 PyYAML
+rasterio
+pyproj
 tzdata; sys_platform == "win32" # Windows only
