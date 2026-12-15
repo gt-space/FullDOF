@@ -1,7 +1,3 @@
-# CHANGE TERRAIN MAP GENERATOR TO USE FULLPLOT
-
-May require changing fullplot
-
 # Environment Roadmap: Earth, Terrain, Gravity, and Frames
 
 Goal: put the vehicle on a round, rotating WGS84 Earth with real terrain, so the only
@@ -31,16 +27,17 @@ launch-site inputs are latitude and longitude.
 
 ### 2. Terrain map generator - IN PROGRESS
 `TerrainMapGenerator.py` (repo root), writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
-- Read Copernicus tiles over the box on the DEM's own 1 arcsec grid.
+- Merge Copernicus tiles onto a 1 arcsec grid with Rasterio.
 - Block-average to the 15 arcsec map grid.
 - Convert sea-level heights to ellipsoidal heights with EGM2008 (grid auto-downloaded once).
-- Exact pad height from full-resolution DEM (bilinear), stored in map metadata with the
-  pad lat/lon it was computed for.
-- Map: `ground_height(latitude, longitude)` [m above ellipsoid].
+- Pad height estimated from the fine DEM grid (bilinear), stored in map metadata with the
+  pad lat/lon it was computed for (`pad_height_m`).
+- Map: `height(latitude, longitude)` [m above ellipsoid].
 - Config: `TERRAIN_MAP`, `TERRAIN_GROUP` in `CONFIGURATION/MAPS.py`.
-- Requirements (maps only): `rasterio`, `pyproj`.
+- Write compressed arrays with h5py in the FullPlot rectangular-grid map schema.
+- Requirements: `requirements-maps.txt`. No account or API key is required; terrain generation requires network access and source coverage.
 - Check: `test.py` reads the map, compares the fullflow `Map` value at the pad with the
-  exact pad value, and plots the terrain.
+  fine-grid pad value, and plots the terrain.
 
 ### 3. `Environment/Earth.py`: launch site
 - Read pad ground height from the terrain map metadata; error if its lat/lon differ from config.
@@ -62,7 +59,7 @@ launch-site inputs are latitude and longitude.
 - `Environment/Gravity.py`: $\mathbf g_L = C_{E\leftarrow L}^T[\mathbf g_{J_2}(\mathbf r_E) + \omega_E^2(x, y, 0)]$.
 - `GRAVITY` becomes a 3-vector in the launch frame; `Motion.py` uses it directly.
 - `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).
-- After this step: round, non-rotating Earth works end to end.
+- After this step: round Earth with effective gravity; Coriolis is added separately.
 
 ### 6. Earth rotation (Coriolis)
 - `Dynamics/Coriolis.py` component, body axes, about the dry-CG reference point:

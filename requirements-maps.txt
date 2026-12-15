@@ -1,0 +1,9 @@
+-r requirements.txt
+
+h5py
+pymsis>=0.13.0
+thermoprop>=2.1.2
+PyYAML
+rasterio
+pyproj>=3.5
+tzdata; sys_platform == "win32"

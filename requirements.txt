@@ -5,11 +5,3 @@ fullflow>=5.0.0
 fullplot>=2.0.1
 numpy
 scipy
-
-# Maps only
-pymsis>=0.13.0
-thermoprop>=2.1.2
-PyYAML
-rasterio
-pyproj
-tzdata; sys_platform == "win32" # Windows only
