@@ -71,10 +71,16 @@ launch-site inputs are latitude and longitude.
 - Altitude/terrain: AGL at liftoff ~ 0; tracks consistent with the terrain map.
 - Rotation on vs off: a ~130 km apogee shot should land ~3 km apart (mostly westward).
 
+### 8. Stationary support and rail constraint
+
+- Both initial settings in `CONFIGURATION/DYNAMICS.py` are Boolean. Runtime latches are numeric States.
+- Support locks all six velocity directions until both main valves are open and axial applied force is positive. The rail then allows axial translation only and clears at `RAIL_LENGTH` of travel.
+- Kinetics solves the allowed mass-matrix subspace. In a backward-Euler trial, constrained momentum rates follow from the required momentum and last accepted momentum divided by the trial duration; reaction loads are the difference from the unconstrained rates. Zero-duration evaluations use a frozen-mass reaction estimate.
+- Reactions are tracked and vanish after release. The ideal rail is bilateral and frictionless; integrated flight validation remains pending.
+
 ## Later
 
-- **Rail constraint:** keep the vehicle on the rail until it fully leaves it; also sets the
-  true starting CG height above the ground.
+- **Rail geometry:** replace the idealized travel distance with physical guide geometry and set the true starting CG height above the ground. Unilateral base contact and individual guide release are not yet modeled.
 - **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
 - **Atmosphere map:** axes (geodetic altitude, latitude, longitude), evaluated at the
   configured launch time. Horizontal coverage follows the terrain map. Current

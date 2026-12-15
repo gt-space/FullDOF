@@ -19,5 +19,6 @@ LIQUID_SETTLING_DIRECTION_BODY = [0.0, 0.0, -1.0]
 EARTH_ROTATION          = True
 
 
-# ---- Ground Support ---- #
-GROUND_SUPPORT_ACTIVE   = 1.0
+# ---- Constraints ---- #
+GROUND_SUPPORT_ACTIVE   = True
+RAIL_ACTIVE             = True
