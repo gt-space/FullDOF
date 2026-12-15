@@ -21,6 +21,8 @@ from Vehicle import (
 )
 
 
+
+
 # ---- WGS84 Constants ---- #
 SEMI_MAJOR_AXIS = 6378137.0                             # a [m]
 FLATTENING = 1.0 / 298.257223563                        # f
@@ -30,6 +32,8 @@ ECCENTRICITY_SQUARED = FLATTENING * (2.0 - FLATTENING)  # e^2
 GRAVITATIONAL_PARAMETER = 3.986004418e14
 J2 = 1.082629821313e-3
 EARTH_RATE = 7.292115e-5
+
+
 
 
 # ---- Geodetic to ECEF ---- #
@@ -47,6 +51,8 @@ def geodetic_to_ecef(latitude_deg, longitude_deg, height):
     ])
 
 
+
+
 # ---- Local ENU to ECEF ---- #
 def enu_to_ecef_matrix(latitude_deg, longitude_deg):
     """Rotation from launch ENU to ECEF."""
@@ -61,6 +67,9 @@ def enu_to_ecef_matrix(latitude_deg, longitude_deg):
         [ cos_lon, -sin_lat * sin_lon, cos_lat * sin_lon],
         [     0.0,            cos_lat,           sin_lat],
     ])
+
+
+
 
 def ecef_to_geodetic(position):
     x, y, z = np.asarray(position, dtype=float)
@@ -89,6 +98,8 @@ def ecef_to_geodetic(position):
     return np.rad2deg(latitude), np.rad2deg(longitude), height
 
 
+
+
 # ---- Launch Site ---- #
 PAD_LATITUDE, PAD_LONGITUDE, PAD_HEIGHT = TERRAIN_MAP.read("pad/position")
 
@@ -100,8 +111,12 @@ ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(PAD_LATITUDE, PAD_LONGITUDE)
 EARTH_RATE_LAUNCH = ROTATION_LAUNCH_TO_ECEF.T @ np.array([0.0, 0.0, EARTH_RATE])
 
 
+
+
 def launch_to_ecef(position):
     return PAD_POSITION_ECEF + ROTATION_LAUNCH_TO_ECEF @ position
+
+
 
 
 class Earth(Component):
@@ -128,6 +143,8 @@ class Earth(Component):
         self.altitude.value = altitude
 
 
+
+
 POSITION_ECEF.value = launch_to_ecef(np.asarray(CONFIG.POSITION, dtype=float))
 LATITUDE.value, LONGITUDE.value, ALTITUDE.value = ecef_to_geodetic(POSITION_ECEF.value)
 
@@ -140,6 +157,9 @@ Earth = Earth(
     longitude=LONGITUDE,
     altitude=ALTITUDE,
 )
+
+
+
 
 Terrain = Map.from_hdf5(
     "Terrain",
