@@ -85,7 +85,7 @@ QUATERNION_RATE = StateArray([State() for _ in range(4)])
 DQ0, DQ1, DQ2, DQ3 = QUATERNION_RATE
 
 # ---- Body-to-Inertial Rotation ---- #
-ROTATION_BODY_TO_INERTIAL = State()
+ROTATION_BODY_TO_LAUNCH = State()
 
 # ---- Body Frame: Angular Velocity [rad/s] ---- #
 ANGULAR_VELOCITY = StateArray([State() for _ in range(3)])
@@ -134,10 +134,10 @@ WIND_VELOCITY = StateArray.full((3,), 0.0)
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Inertial Frame [m/s] ---- #
-AIR_RELATIVE_VELOCITY_INERTIAL = StateArray([State() for _ in range(3)])
-AIR_RELATIVE_VX, AIR_RELATIVE_VY, AIR_RELATIVE_VZ = AIR_RELATIVE_VELOCITY_INERTIAL
+AIR_RELATIVE_VELOCITY_LAUNCH = StateArray([State() for _ in range(3)])
+AIR_RELATIVE_VX, AIR_RELATIVE_VY, AIR_RELATIVE_VZ = AIR_RELATIVE_VELOCITY_LAUNCH
 
-AIR_RELATIVE_VELOCITY_INERTIAL <<= VELOCITY - WIND_VELOCITY
+AIR_RELATIVE_VELOCITY_LAUNCH <<= VELOCITY - WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Body Frame [m/s] ---- #
 AIR_RELATIVE_VELOCITY_BODY = StateArray([State() for _ in range(3)])
