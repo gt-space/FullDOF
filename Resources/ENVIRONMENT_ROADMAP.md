@@ -78,5 +78,4 @@ launch-site inputs are latitude and longitude.
 - **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
 - **Atmosphere map:** axes (geodetic altitude, latitude, longitude), evaluated at the
   configured launch time. Horizontal coverage follows the terrain map. Current
-  outputs: P, T, rho. Later: R, gamma, speed of sound, viscosity, mean free path,
-  wind ENU and optional sounding blend.
+  outputs: P, T, rho. Speed of sound, viscosity and mean free path are derived at runtime using dry-air approximations (gamma = 1.4, Sutherland viscosity, viscosity-based mean free path). These are not composition-resolved thermospheric properties. Freestream uses the layout-map body diameter for Reynolds and Knudsen numbers. Later: composition-dependent thermodynamic and transport properties, wind ENU and optional sounding blend.
