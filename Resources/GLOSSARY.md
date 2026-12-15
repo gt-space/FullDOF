@@ -47,7 +47,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `AMBIENT_PRESSURE` | State | Atmospheric pressure [Pa]. | Ambient Pressure [psia] |
 | `AMBIENT_TEMPERATURE` | State | Atmospheric temperature [K]. | Ambient Temperature [K] |
 | `AMBIENT_DENSITY` | State | Atmospheric mass density [kg/m³]. | Ambient Density [kg/m3] |
-| `AMBIENT_SPEED_OF_SOUND` | State | Approximate speed of sound from pressure, density and dry-air gamma [m/s]. | Ambient Speed of Sound [m/s] |
+| `AMBIENT_SPEED_OF_SOUND` | State | Mapped speed of sound from pressure, density and neutral-species heat capacity ratio [m/s]. | Ambient Speed of Sound [m/s] |
 | `AMBIENT_DYNAMIC_VISCOSITY` | State | Dry-air Sutherland viscosity [Pa·s]. | Ambient Dynamic Viscosity [Pa*s] |
 | `AMBIENT_MEAN_FREE_PATH` | State | Viscosity-based molecular mean free path estimate [m]. | Ambient Mean Free Path [m] |
 | `GRAVITY` | StateArray | Effective gravity (J2 plus centrifugal) in launch axes [m/s²]. | Gravity [m/s2] |
@@ -149,7 +149,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
 | Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
-| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature and density at altitude, latitude and longitude; derives approximate speed of sound, viscosity and mean free path. |
+| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density, speed of sound, viscosity and mean free path at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
 | Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
