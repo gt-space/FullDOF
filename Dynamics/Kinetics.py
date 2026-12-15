@@ -24,14 +24,8 @@ class Kinetics(Component):
         ports: list,
         linear_rate: StateArray,
         angular_rate: StateArray,
-        constraints: State = None,
-        reaction_force: StateArray = None,
-        reaction_moment: StateArray = None,
     ):
         self.setup()
-
-    def set_transient_context(self, *, dt: float):
-        self._dt = dt
 
     @property
     def ignored_export_attributes(self):
@@ -68,24 +62,7 @@ class Kinetics(Component):
             [hx, I],
         ])
 
-        momentum = np.r_[P, H]
-        internal = np.r_[J, K]
-        locked = (
-            np.asarray(self.constraints.value, dtype=bool)
-            if self.constraints.is_assigned else np.zeros(6, dtype=bool)
-        )
-        free = ~locked
-
-        if locked.any():
-            motion = np.zeros(6)
-            if free.any():
-                motion[free] = np.linalg.solve(
-                    A[np.ix_(free, free)], (momentum - internal)[free],
-                )
-        else:
-            motion = np.linalg.solve(A, momentum - internal)
-
-        v, omega = np.split(motion, 2)
+        v, omega = np.split(np.linalg.solve(A, np.r_[P - J, H - K]), 2)
 
         self.velocity.value = v
         self.angular_velocity.value = omega
@@ -108,35 +85,18 @@ class Kinetics(Component):
             linear_flux += mu * outlet_velocity
             angular_flux += mu * np.cross(r, outlet_velocity)
 
-        rate = np.r_[
-            self.force.value - np.cross(omega, P) - linear_flux,
-            self.moment.value - np.cross(omega, H) - np.cross(v, P) - angular_flux,
-        ]
-        reaction = np.zeros(6)
+        self.linear_rate.value = (
+            self.force.value
+            - np.cross(omega, P)
+            - linear_flux
+        )
 
-        if locked.any():
-            dt = getattr(self, "_dt", 0.0)
-            if dt > 0.0:
-                previous = np.r_[self.linear_momentum.previous, self.angular_momentum.previous]
-                target = A @ motion + internal
-                constrained_rate = (target - previous) / dt
-            else:
-                # Instantaneous estimate with frozen mass properties.
-                constrained_rate = np.zeros(6)
-                if free.any():
-                    constrained_rate = A[:, free] @ np.linalg.solve(
-                        A[np.ix_(free, free)], rate[free],
-                    )
-
-            reaction[locked] = constrained_rate[locked] - rate[locked]
-
-        if isinstance(self.reaction_force, StateArray):
-            self.reaction_force.value = reaction[:3]
-        if isinstance(self.reaction_moment, StateArray):
-            self.reaction_moment.value = reaction[3:]
-
-        self.linear_rate.value = rate[:3] + reaction[:3]
-        self.angular_rate.value = rate[3:] + reaction[3:]
+        self.angular_rate.value = (
+            self.moment.value
+            - np.cross(omega, H)
+            - np.cross(v, P)
+            - angular_flux
+        )
 
     @property
     def dynamics(self):

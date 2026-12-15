@@ -38,7 +38,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `ROTATION_BODY_TO_LAUNCH` | State | 3×3 body-to-launch direction cosine matrix. | — |
 | `ANGULAR_VELOCITY` | StateArray | Body-resolved angular rate relative to integration frame [rad/s]. | Angular Velocity Body [rad/s] |
 | `ANGULAR_ACCELERATION` | StateArray | Time derivative of body angular velocity [rad/s²]. | Angular Acceleration Body [rad/s2] |
-| `GROUND_SUPPORT_ACTIVE` | State | Stationary support latch; locks all six velocity directions until valve opening and positive axial applied load. | Ground Support Active |
+| `GROUND_SUPPORT_ACTIVE` | State | Stationary support latch; constrains all six directions until the required axial support reaction becomes negative. | Ground Support Active |
 | `RAIL_ACTIVE` | State | Rail latch; permits axial translation only after support release. Clears at the configured travel distance. | Rail Active |
 | `RAIL_FORCE_BODY` | StateArray | Combined support/rail reaction force [N]. | Constraint Force Body [N] |
 | `RAIL_MOMENT_BODY` | StateArray | Combined support/rail reaction moment about dry CG [N·m]. | Constraint Moment Body [N*m] |
@@ -148,9 +148,10 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature and density at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
-| Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Momentum dynamics with optional constraints on selected body velocity directions. |
-| Dynamics/Rail.py | constraints, release_support, rail_exit | Constraint mask and latched support release and rail exit functions. |
-| Dynamics/Motion.py | CONSTRAINTS, RAIL_DISTANCE | Local derived States: six-direction constraint mask and along-rail travel [m]; not tracked. |
+| Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
+| Dynamics/Rail.py | rail_constraints, release_support, rail_exit | Momentum-rate balances for reaction loads and mechanical release events. |
+| Dynamics/Rail.py | J, H_rail, distance | Local derived States for internal linear momentum, required rail angular momentum about dry CG, and travel distance; not tracked. |
+| Dynamics/Motion.py | PORTS | Shared list of mass-flow States and body-frame port positions used by Kinetics and the rail constraints. |
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived applied force and moment expressions, including Coriolis; constraint reactions are added to the net loads. |
 | Aerodynamics/Freestream.py | Freestream | Computes flow angles from body-relative airflow. |

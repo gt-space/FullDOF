@@ -2,7 +2,6 @@ import numpy as np
 from fullflow import (
     State,
     StateArray,
-    Sequence,
 )
 
 import CONFIGURATION as CONFIG
@@ -31,8 +30,6 @@ from Vehicle import (
     RAIL_ACTIVE,
     RAIL_FORCE_BODY,
     RAIL_MOMENT_BODY,
-    OMV_STATE,
-    FMV_STATE,
     MOMENT_BODY,
     THRUST,
     GRAVITY,
@@ -45,11 +42,7 @@ from Vehicle import (
 from .Coriolis import Coriolis
 from .Kinetics import Kinetics
 from .Kinematics import Kinematics
-from .Rail import (
-    constraints,
-    release_support,
-    rail_exit,
-)
+from .Rail import rail_constraints
 from .Frames import (
     quaternion_to_rotation_matrix,
     quaternion_from_rail,
@@ -114,34 +107,7 @@ APPLIED_MOMENT_BODY = (
 )
 
 
-# ---- Constraints ---- #
-RAIL_ORIGIN = np.asarray(CONFIG.POSITION, dtype=float)
-RAIL_DIRECTION = quaternion_to_rotation_matrix(QUATERNION.value)[:, 2]
-
-CONSTRAINTS = State()
-CONSTRAINTS <<= lambda: constraints(GROUND_SUPPORT_ACTIVE.value, RAIL_ACTIVE.value)
-
-RAIL_DISTANCE = State()
-RAIL_DISTANCE <<= lambda: float((POSITION.value - RAIL_ORIGIN) @ RAIL_DIRECTION)
-
-ReleaseGroundSupport = Sequence(
-    "Release Ground Support",
-    Vehicle,
-    target=GROUND_SUPPORT_ACTIVE,
-    function=release_support,
-    inputs=[APPLIED_FORCE_BODY[2], OMV_STATE, FMV_STATE, GROUND_SUPPORT_ACTIVE],
-    event=True,
-)
-
-RailExit = Sequence(
-    "Rail Exit",
-    Vehicle,
-    target=RAIL_ACTIVE,
-    function=rail_exit,
-    inputs=[RAIL_DISTANCE, CONFIG.RAIL_LENGTH, GROUND_SUPPORT_ACTIVE, RAIL_ACTIVE],
-    event=True,
-)
-
+# ---- Net Body Loads ---- #
 FORCE_BODY <<= APPLIED_FORCE_BODY + RAIL_FORCE_BODY
 MOMENT_BODY <<= APPLIED_MOMENT_BODY + RAIL_MOMENT_BODY
 
@@ -149,6 +115,10 @@ MOMENT_BODY <<= APPLIED_MOMENT_BODY + RAIL_MOMENT_BODY
 
 
 # ---- Momentum ---- #
+PORTS = [
+    (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
+]
+
 VehicleMomentum = Kinetics(
     f"{CONFIG.NAME} Kinetics",
     Vehicle,
@@ -157,18 +127,34 @@ VehicleMomentum = Kinetics(
     inertia=INERTIA_ABOUT_DRY_CG,
     linear_momentum=LINEAR_MOMENTUM_BODY,
     angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
-    force=APPLIED_FORCE_BODY,
-    moment=APPLIED_MOMENT_BODY,
+    force=FORCE_BODY,
+    moment=MOMENT_BODY,
     velocity=VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
     linear_rate=StateArray([State() for _ in range(3)]),
     angular_rate=StateArray([State() for _ in range(3)]),
-    constraints=CONSTRAINTS,
+    ports=PORTS,
+)
+
+
+# ---- Constraints ---- #
+rail_constraints(
+    f"{CONFIG.NAME} Rail",
+    Vehicle,
+    position=POSITION,
+    origin=np.asarray(CONFIG.POSITION, dtype=float),
+    direction=quaternion_to_rotation_matrix(QUATERNION.value)[:, 2],
+    length=CONFIG.RAIL_LENGTH,
+    ground_support=GROUND_SUPPORT_ACTIVE,
+    rail_active=RAIL_ACTIVE,
+    mass=WET_MASS,
+    first_moment=FIRST_MOMENT_BODY,
+    linear_momentum=LINEAR_MOMENTUM_BODY,
+    linear_rate=VehicleMomentum.linear_rate,
+    angular_rate=VehicleMomentum.angular_rate,
+    ports=PORTS,
     reaction_force=RAIL_FORCE_BODY,
     reaction_moment=RAIL_MOMENT_BODY,
-    ports=[
-        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
-    ],
 )
 
 # ---- Inertial Velocity ---- #
