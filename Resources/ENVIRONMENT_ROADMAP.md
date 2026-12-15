@@ -17,7 +17,7 @@ launch-site inputs are latitude and longitude.
 - **Terrain:** Copernicus GLO-30 DEM (30 m, heights above EGM2008), block-averaged
   to 15 arcsec (~460 x 350 m) over +/-80 km, stored as ground height above the ellipsoid.
 - **File placement:** environment code in `Environment/`; user inputs in
-  `CONFIGURATION/`; map generators are self-contained in the repo root and never
+  `CONFIGURATION/`; map generators are in `Generators/` and never
   import `Environment` (its `__init__` loads the maps).
 
 ## Steps
@@ -26,7 +26,7 @@ launch-site inputs are latitude and longitude.
 `Environment/Earth.py`: WGS84 constants, geodetic <-> ECEF, local ENU -> ECEF matrix.
 
 ### 2. Terrain map generator
-`TerrainMapGenerator.py` (repo root), writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
+`Generators/TerrainMapGenerator.py`, writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
 - Merge Copernicus tiles onto a 1 arcsec grid with Rasterio.
 - Block-average to the 15 arcsec map grid.
 - Convert sea-level heights to ellipsoidal heights with EGM2008 (grid auto-downloaded once).

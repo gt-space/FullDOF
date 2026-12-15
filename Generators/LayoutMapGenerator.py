@@ -4,8 +4,8 @@ The generator is vehicle-specific; the HDF5 schema is shared by all vehicles.
 The body origin is the dry CG, with +Z toward the nose.
 Geometric fluid moments are about the fixed dry-CG origin.
 
-Run: python LayoutMapGenerator.py
-Output: Maps/LAYOUT_MAPS.h5
+Run: python -m Generators.LayoutMapGenerator
+Output: Maps/LAYOUT_MAP.h5
 """
 
 from pathlib import Path
@@ -18,7 +18,7 @@ from thermoprop import Material
 import CONFIGURATION as CONFIG
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 SIZER_CONFIG = ROOT / "Resources/Sizer_CODR_Config.yaml"
 OUTPUT = ROOT / CONFIG.LAYOUT_MAP
 COMPOSITE_DENSITIES = {"carbon_fiber": 1550.0}

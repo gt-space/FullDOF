@@ -3,6 +3,11 @@ from fullflow import (
 )
 
 import CONFIGURATION as CONFIG
+from Generators.Generate import generate
+
+if __name__ == "__main__":
+    generate()
+
 from Vehicle import Vehicle
 
 from Environment import *

@@ -14,9 +14,17 @@ python3 -m pip install -r requirements.txt
 
 It's recommended that you create a [virtual environment](https://docs.python.org/3/library/venv.html) to install all of the required pacakges. This helps ensure that you have no issues with interpreter and package versions.
 
+### Map generation
+
+Set the desired switches in `Generators/Generate.py` to `True`. Running `python Flight.py` generates the selected maps before constructing the vehicle and running the simulation. All switches default to `False`. To generate maps without running a simulation, run `python -m Generators.Generate` from the repository root. Terrain is generated before atmosphere when both are selected.
+
+Individual generators can also be run as modules, for example `python -m Generators.LayoutMapGenerator` or `python -m Generators.FluidsMapGenerator`. Existing map files remain in `Maps/`.
+
+See [Glossary](Resources/GLOSSARY.md) for the main components, states and conventions.
+
 ### Terrain maps
 
-Run `python TerrainMapGenerator.py` from the repository root. Terrain map generation uses Copernicus GLO-30 and EGM2008. No account or API key is required. Existing HDF5 maps can be read offline. Terrain maps include the fine-resolution pad coordinates in the numeric dataset `pad/position` (latitude, longitude, ellipsoidal height). Regenerate terrain maps that predate this dataset, or copy the existing pad metadata into it once.
+Run `python -m Generators.TerrainMapGenerator` from the repository root. Terrain map generation uses Copernicus GLO-30 and EGM2008. No account or API key is required. Existing HDF5 maps can be read offline. Terrain maps include the fine-resolution pad coordinates in the numeric dataset `pad/position` (latitude, longitude, ellipsoidal height). Regenerate terrain maps that predate this dataset, or copy the existing pad metadata into it once.
 
 By default, DEM tiles are read over HTTPS and the geoid grid is downloaded once. On restricted networks, set `CA_BUNDLE` in the generator to an IT-provided PEM certificate bundle if required. Standard proxy environment variables are supported by the underlying HTTP clients; SSL verification remains enabled. On macOS, the Python.org installer also provides Install Certificates.command.
 
@@ -24,7 +32,7 @@ For offline generation, set `DEM_DIRECTORY` to a directory containing the origin
 
 ### Atmosphere maps
 
-Run `python AtmosphereMapGenerator.py` after generating a terrain map for the configured launch location. The atmosphere map uses altitude (WGS84 ellipsoidal height), latitude and longitude at the configured launch time. Horizontal bounds follow the terrain map, with independent atmosphere grid spacing. Regenerate the atmosphere map when the launch time or terrain region changes, or when replacing an older one-dimensional map. Grid resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
+Run `python -m Generators.AtmosphereMapGenerator` after generating a terrain map for the configured launch location. The atmosphere map uses altitude (WGS84 ellipsoidal height), latitude and longitude at the configured launch time. Horizontal bounds follow the terrain map, with independent atmosphere grid spacing. Regenerate the atmosphere map when the launch time or terrain region changes, or when replacing an older one-dimensional map. Grid resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
 
 ### HDF5 Files
 

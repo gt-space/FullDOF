@@ -9,7 +9,7 @@ import numpy as np
 from scipy.constants import (
     Boltzmann,
 )
-from MapData import write_map
+from .MapData import write_map
 
 import CONFIGURATION as CONFIG
 
@@ -60,7 +60,7 @@ def generate():
             or MAX_ALTITUDE <= MIN_ALTITUDE):
         raise ValueError("Invalid atmosphere bounds or resolution.")
 
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
         pad_lat, pad_lon, pad_height = file["pad/position"][()]
         axes = file[CONFIG.TERRAIN_GROUP]["axes"]

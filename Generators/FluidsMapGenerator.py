@@ -1,6 +1,8 @@
 from scipy.constants import (
     psi,
 )
+from pathlib import Path
+
 import fullplot as fplt
 from thermoprop import Fluid, Propellant, Reactants, Equilibrium
 
@@ -14,7 +16,7 @@ FUEL_MAP = True
 PRESSURANT_MAP = True
 
 # ---- Output File and Group Names ---- #
-FILENAME = CONFIG.FLUIDS_MAP
+FILENAME = Path(__file__).resolve().parents[1] / CONFIG.FLUIDS_MAP
 
 COMBUSTION_GROUP = CONFIG.COMBUSTION_GROUP
 OXYGEN_GROUP = CONFIG.OXIDIZER_GROUP
@@ -131,7 +133,7 @@ def GenerateMap(group, axes, outputs, evaluate):
 
 
 
-if __name__ == "__main__":
+def generate():
     enabled = [
         group for use_map, group in (
             (COMBUSTION_MAP, COMBUSTION_GROUP),
@@ -186,3 +188,7 @@ if __name__ == "__main__":
             outputs=["density", "enthalpy", "internal_energy", "gas_constant", "specific_heat_ratio", "gamma"],
             evaluate=PressurantProperties,
         )
+
+
+if __name__ == "__main__":
+    generate()

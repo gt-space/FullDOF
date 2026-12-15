@@ -1,0 +1,185 @@
+# FullDOF Glossary
+
+This reference describes the simulation symbols and their roles. Internal values use SI units unless noted. A tracked value is explicitly exported by `Vehicle.track()` when running with `history="tracked"`; an untracked value may still be required by the solver.
+
+## Conventions
+
+- **Launch frame (L):** Earth-fixed Cartesian frame with origin at the pad, X east, Y north, Z up at the pad. Its axes remain fixed relative to Earth; terrain curves below the tangent plane.
+- **ECEF (E):** Earth-centered, Earth-fixed Cartesian frame. Used for Earth geometry and gravity, not independently integrated.
+- **Body frame (B):** vehicle-fixed axes with origin at dry CG and +Z toward the nose.
+- **ECI:** Earth-centered inertial frame; not used by the current solver.
+- **Altitude:** WGS84 ellipsoidal height. Height above ground subtracts terrain height, not launch-frame Z.
+- **State:** FullFlow state object, which may hold a scalar or a matrix. A declaration alone does not imply a differential state.
+- **StateArray:** collection of FullFlow states, used for vectors and quaternion components.
+- **Expression:** derived FullFlow algebraic expression, not an independently initialized state.
+- **Component:** network object that evaluates states or provides governing equations. `evaluate_states()` supplies algebraic values; `dynamics` defines differential pairs where present.
+
+## Vehicle symbols
+
+Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code; the legacy "Inertial" labels refer to launch-frame quantities, not ECI.
+
+### Dynamics and environment
+
+| Symbol | Type | Description | Track(s) |
+|---|---|---|---|
+| `POSITION` | StateArray | Dry-CG reference position in pad-fixed ENU [m]. | Position Launch [km] |
+| `POSITION_ECEF` | StateArray | Earth-centered, Earth-fixed position [m]. | Position ECEF [km] |
+| `LATITUDE` | State | Geodetic latitude [deg]. | Latitude [deg] |
+| `LONGITUDE` | State | Geodetic longitude [deg]. | Longitude [deg] |
+| `ALTITUDE` | State | WGS84 ellipsoidal height [m]. | Altitude [ft]; Altitude [km] |
+| `GROUND_HEIGHT` | State | Terrain height above ellipsoid [m]. | Ground Height [m] |
+| `HEIGHT_ABOVE_GROUND` | State | Altitude minus local terrain height [m]. | Height Above Ground [m] |
+| `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Inertial [m/s] |
+| `VELOCITY_BODY` | StateArray | Translational velocity in body axes [m/s]. | Velocity Body [m/s] |
+| `ACCELERATION` | StateArray | Launch-frame coordinate acceleration [m/s²]. | Acceleration Inertial [m/s2] |
+| `ACCELERATION_BODY` | StateArray | Coordinate acceleration resolved in body axes [m/s²]. | Acceleration Body [m/s2] |
+| `QUATERNION` | StateArray | Body-to-launch attitude quaternion (scalar first). | Quaternion |
+| `QUATERNION_RATE` | StateArray | Quaternion time derivative [1/s]. | — |
+| `ROTATION_BODY_TO_LAUNCH` | State | 3×3 body-to-launch direction cosine matrix. | — |
+| `ANGULAR_VELOCITY` | StateArray | Body-resolved angular rate relative to integration frame [rad/s]. | Angular Velocity Body [rad/s] |
+| `ANGULAR_ACCELERATION` | StateArray | Time derivative of body angular velocity [rad/s²]. | Angular Acceleration Body [rad/s2] |
+| `GROUND_SUPPORT_ACTIVE` | State | Temporary stationary support switch. | Ground Support Active |
+| `FORCE_BODY` | StateArray | Net applied body-axis force after support gating [N]. | — |
+| `MOMENT_BODY` | StateArray | Applied moment about dry CG after support gating [N·m]. | — |
+| `LINEAR_MOMENTUM_BODY` | StateArray | Body-resolved linear momentum [kg·m/s]. | — |
+| `ANGULAR_MOMENTUM_DRY_BODY` | StateArray | Body-resolved angular momentum about dry CG [kg·m²/s]. | — |
+| `NOZZLE_DIRECTION_BODY` | StateArray | Unit vector of thrust direction in body axes. | — |
+| `AMBIENT_PRESSURE` | State | Atmospheric pressure [Pa]. | Ambient Pressure [psia] |
+| `AMBIENT_TEMPERATURE` | State | Atmospheric temperature [K]. | Ambient Temperature [K] |
+| `AMBIENT_DENSITY` | State | Atmospheric mass density [kg/m³]. | Ambient Density [kg/m3] |
+| `GRAVITY` | StateArray | Effective gravity (J2 plus centrifugal) in launch axes [m/s²]. | Gravity [m/s2] |
+| `WIND_VELOCITY` | StateArray | Wind in launch axes [m/s]; currently zero. | Wind Velocity Inertial [m/s] |
+| `AIR_RELATIVE_VELOCITY_LAUNCH` | StateArray | Vehicle velocity minus wind, launch axes [m/s]. | — |
+| `AIR_RELATIVE_VELOCITY_BODY` | StateArray | Air-relative velocity in body axes [m/s]. | — |
+| `AIRSPEED` | State | Magnitude of air-relative velocity [m/s]. | Airspeed [m/s] |
+| `DYNAMIC_PRESSURE` | State | Half density times airspeed squared [Pa]. | Dynamic Pressure [psia] |
+| `ANGLE_OF_ATTACK` | State | Body flow angle [rad]. | Angle of Attack [deg] |
+| `SIDESLIP_ANGLE` | State | Body sideslip angle [rad]. | Sideslip Angle [deg] |
+| `TOTAL_ANGLE_OF_ATTACK` | State | Total off-axis flow angle [rad]. | Total AoA [deg] |
+
+### Mass properties and layout
+
+| Symbol | Type | Description | Track(s) |
+|---|---|---|---|
+| `WET_MASS` | State | Current vehicle mass [kg]. | Wet Mass [kg] |
+| `FIRST_MOMENT_BODY` | StateArray | Mass first moment about dry CG [kg·m]. | — |
+| `CG_DRY_BODY` | StateArray | Dry CG at the body origin [m]. | — |
+| `CG_WET_BODY` | StateArray | Current wet CG relative to dry CG [m]. | Wet CG Body [m] |
+| `INERTIA_ABOUT_DRY_CG` | State | 3×3 inertia tensor about dry CG [kg·m²]. | Inertia Tensor Dry CG [kg*m^2] |
+| `INERTIA_ABOUT_WET_CG` | State | 3×3 inertia tensor about wet CG [kg·m²]. | Inertia Tensor Wet CG [kg*m^2] |
+| `LIQUID_SETTLING_DIRECTION_BODY` | StateArray | Liquid settling direction in body coordinates. | Liquid Settling Direction Body |
+| `OX_TANK_SURFACE_OFFSET` | State | Oxidizer liquid surface offset [m]. | — |
+| `FUEL_TANK_SURFACE_OFFSET` | State | Fuel liquid surface offset [m]. | — |
+
+### Fluids and controls
+
+| Symbol | Type | Description | Track(s) |
+|---|---|---|---|
+| `COPV_PRESSURE` | State | Pressurant bottle pressure [Pa]. | COPV Pressure [psia] |
+| `COPV_TEMPERATURE` | State | Pressurant bottle temperature [K]. | COPV Temperature [K] |
+| `COPV_GAS_MASS` | State | Pressurant mass in bottle [kg]. | — |
+| `COPV_GAS_DENSITY` | State | Pressurant density in bottle [kg/m³]. | — |
+| `OX_BANG_BANG_STATE` | State | Oxidizer bang-bang pressurization command. | Ox Bang Bang State (expression) |
+| `FUEL_BANG_BANG_STATE` | State | Fuel bang-bang pressurization command. | Fuel Bang Bang State (expression) |
+| `OX_SWITCH_STATE` | State | Oxidizer high-flow switching state. | Ox Hi-Flow Switch State |
+| `FUEL_SWITCH_STATE` | State | Fuel high-flow switching state. | Fuel Hi-Flow Switch State |
+| `OX_PRESSURANT_FLOW` | State | Oxidizer total pressurant mass flow [kg/s]. | Ox Pressurant Flow [kg/s] |
+| `FUEL_PRESSURANT_FLOW` | State | Fuel total pressurant mass flow [kg/s]. | Fuel Pressurant Flow [kg/s] |
+| `OX_ULLAGE_PRESSURE` | State | Oxidizer ullage gas pressure [Pa]. | Ox Tank Pressure [psia] |
+| `FUEL_ULLAGE_PRESSURE` | State | Fuel ullage gas pressure [Pa]. | Fuel Tank Pressure [psia] |
+| `OX_ULLAGE_TEMPERATURE` | State | Oxidizer ullage gas temperature [K]. | Ox Ullage Temperature [K] |
+| `FUEL_ULLAGE_TEMPERATURE` | State | Fuel ullage gas temperature [K]. | Fuel Ullage Temperature [K] |
+| `OX_TANK_LIQUID_PRESSURE` | State | Oxidizer tank liquid pressure [Pa]. | — |
+| `FUEL_TANK_LIQUID_PRESSURE` | State | Fuel tank liquid pressure [Pa]. | — |
+| `OX_TANK_LIQUID_TEMPERATURE` | State | Oxidizer tank liquid temperature [K]. | — |
+| `FUEL_TANK_LIQUID_TEMPERATURE` | State | Fuel tank liquid temperature [K]. | — |
+| `OX_TANK_LIQUID_VOLUME` | State | Oxidizer tank liquid volume [m³]. | Ox Liquid Volume [L] |
+| `FUEL_TANK_LIQUID_VOLUME` | State | Fuel tank liquid volume [m³]. | Fuel Liquid Volume [L] |
+| `OX_TANK_ULLAGE_MASS` | State | Oxidizer ullage gas mass [kg]. | — |
+| `OX_TANK_ULLAGE_DENSITY` | State | Oxidizer ullage gas density [kg/m³]. | — |
+| `FUEL_TANK_ULLAGE_MASS` | State | Fuel ullage gas mass [kg]. | — |
+| `FUEL_TANK_ULLAGE_DENSITY` | State | Fuel ullage gas density [kg/m³]. | — |
+| `OX_TANK_LIQUID_MASS` | State | Oxidizer liquid mass [kg]. | Ox Tank Mass [kg] |
+| `OX_TANK_LIQUID_DENSITY` | State | Oxidizer liquid density [kg/m³]. | — |
+| `FUEL_TANK_LIQUID_MASS` | State | Fuel liquid mass [kg]. | Fuel Tank Mass [kg] |
+| `FUEL_TANK_LIQUID_DENSITY` | State | Fuel liquid density [kg/m³]. | — |
+| `OX_RELIEF_STATE` | State | Oxidizer relief valve state. | Ox Relief State |
+| `FUEL_RELIEF_STATE` | State | Fuel relief valve state. | Fuel Relief State |
+| `OX_SYSTEM_MASS_FLOW` | State | Oxidizer feed-system mass flow [kg/s]. | — |
+| `FUEL_SYSTEM_MASS_FLOW` | State | Fuel feed-system mass flow [kg/s]. | — |
+| `FMV_STATE` | State | Fuel main valve command/state. | Fuel Bang Bang State (expression); FMV State |
+| `OMV_STATE` | State | Oxidizer main valve command/state. | Ox Bang Bang State (expression); OMV State |
+| `OX_INJECTOR_MANIFOLD_PRESSURE` | State | Oxidizer injector manifold pressure [Pa]. | Ox Manifold Pressure [psia] |
+| `FUEL_INJECTOR_MANIFOLD_PRESSURE` | State | Fuel injector manifold pressure [Pa]. | Fuel Manifold Pressure [psia] |
+| `CHAMBER_PRESSURE` | State | Chamber pressure [Pa]. | Chamber Pressure [psia] |
+| `MIXTURE_RATIO` | State | Oxidizer-to-fuel mass flow ratio. | Mixture Ratio |
+| `CHAMBER_TEMPERATURE` | State | Chamber gas temperature [K]. | Chamber Temperature [K] |
+| `NOZZLE_MASS_FLOW` | State | Nozzle discharge mass flow [kg/s]. | Nozzle Mass Flow [kg/s] |
+| `OX_INJECTOR_MASS_FLOW` | State | Oxidizer injector mass flow [kg/s]. | Ox Injector Mass Flow [kg/s] |
+| `FUEL_INJECTOR_MASS_FLOW` | State | Fuel injector mass flow [kg/s]. | Fuel Injector Mass Flow [kg/s] |
+| `THRUST` | State | Thrust magnitude [N]. | Thrust [lbf] |
+| `OX_ULLAGE_VOLUME` | Expression | Oxidizer ullage volume, container capacity minus liquid volume [m³]. | — |
+| `FUEL_ULLAGE_VOLUME` | Expression | Fuel ullage volume, container capacity minus liquid volume [m³]. | — |
+| `COMBUSTION_STATE` | Expression | Product of main valve states; combustion enable expression. | Shutdown Sequence |
+
+### Other Vehicle objects
+
+| Symbol | Type | Description |
+|---|---|---|
+| `Vehicle` | Network | FullFlow simulation network. |
+| `LAYOUT_MAP`, `FLUIDS_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, fluid-property and terrain data. |
+| `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
+| `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
+
+## Components and functions
+
+| File | Symbol | Role |
+|---|---|---|
+| Environment/Earth.py | Earth, Terrain | Convert launch position to ECEF/geodetic states and evaluate ground elevation from the terrain map. |
+| Environment/Earth.py | geodetic_to_ecef, ecef_to_geodetic | Forward/inverse WGS84 coordinate transformations. |
+| Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
+| Environment/Earth.py | PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF, EARTH_RATE_LAUNCH | Constant launch geometry and Earth rotation vector; not states or independently tracked. |
+| Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
+| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature and density at altitude, latitude and longitude. |
+| Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
+| Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
+| Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
+| Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions; support gating is applied to the net loads. |
+| Aerodynamics/Freestream.py | Freestream | Computes flow angles from body-relative airflow. |
+| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure and flow angles. |
+| Layout/FluidDistribution.py | FluidDistribution, load_geometry, prepare_direction | Loads tank cells, prepares settling-direction geometry and computes liquid distribution. |
+| Layout/Layout.py | COPVFluidDistribution, OxFluidDistribution, FuelFluidDistribution, VehicleInertia | Instantiates container distributions and aggregate mass properties. |
+| Layout/Inertia.py | Inertia | Combines dry and fluid mass properties to obtain wet mass, first moment, CG and inertia. |
+| Fluids/HeadPressure.py | HeadPressure | Computes hydrostatic pressure difference from settling direction, acceleration and liquid surface. |
+| Fluids/Pressurization.py | COPVGas, COPV, OxLo, OxHi, FuelLo, FuelHi | Pressurant properties, storage and low/high-flow orifice components. |
+| Fluids/Tanks.py | OxUllageGas, FuelUllageGas, TankOx, TankFuel | Gas and liquid property maps. |
+| Fluids/Tanks.py | OxUllage, FuelUllage, OxTankLiquid, FuelTankLiquid | Gas and liquid volume components. |
+| Fluids/Tanks.py | OxUllageBalance, FuelUllageBalance, OxRelief, FuelRelief, OxSystem, FuelSystem | Tank balances, relief and feed components. |
+| Fluids/Tanks.py | PressureRelief | Relief threshold function. |
+| Fluids/Engine.py | ManifoldOx, ManifoldFuel, ChamberGas | Interpolated fluid/combustion properties. |
+| Fluids/Engine.py | OxInjector, FuelInjector, OxManifold, FuelManifold, Chamber, Nozzle | Injector, balance and nozzle components. |
+| Controls/BangBang.py | BangBang, OxBangBang, FuelBangBang | Pressure-based bang-bang command and sequences. |
+| Controls/SwitchValves.py | SwitchValves, OxSwitchCondition, FuelSwitchCondition | Pressure-dependent switching functions and sequences. |
+| Sequences/MainValves.py | LowPropellant, LowPropellantEvent, MainValveSequence | Propellant reserve detection and main valve/support sequencing. |
+| Sequences/MainValves.py | OxLiquidSensor, FuelLiquidSensor | Liquid volume monitoring. |
+| Sequences/MainValves.py | LOW_PROPELLANT_TRIGGERED | State used to retain a detected reserve crossing. |
+| Flight.py | Solver, initialize, fly | Transient solver, initialization and flight execution. |
+
+## Configuration and maps
+
+| File | Responsibility |
+|---|---|
+| CONFIGURATION/ENVIRONMENT.py | Launch location, date/time and rail geometry. |
+| CONFIGURATION/DYNAMICS.py | Initial position, momenta, nozzle direction, settling direction and support. |
+| CONFIGURATION/FLUIDS.py | Fluid identities, initial thermodynamic conditions and fluid-system inputs. |
+| CONFIGURATION/CONTROLS.py | Control settings. |
+| CONFIGURATION/SIMULATION.py | Time integration and output settings. |
+| CONFIGURATION/MAPS.py | Map paths and group names. |
+| Generators/Generate.py | Boolean selection and ordered generation of maps. |
+| Generators/LayoutMapGenerator.py | Vehicle-specific layout and container geometry map; shared output schema. |
+| Generators/FluidsMapGenerator.py | Fluid and combustion property maps. |
+| Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain and fine-resolution pad position. |
+| Generators/AtmosphereMapGenerator.py | Fixed-time atmosphere property grid indexed by altitude, latitude and longitude. |
+| Generators/MapData.py | Temporary HDF5 rectangular-grid writer used only by generators. |
+
+The environment implementation status and planned changes are described in [ENVIRONMENT_ROADMAP.md](ENVIRONMENT_ROADMAP.md). This glossary is a reference, not a replacement for the source; update it when symbols or track names change.

@@ -1,7 +1,7 @@
 """Generate a regional terrain map of WGS84 ellipsoidal heights [m].
 
 Copernicus GLO-30 elevations are converted from EGM2008 using PROJ.
-Run from the repository root: python TerrainMapGenerator.py
+Run from the repository root: python -m Generators.TerrainMapGenerator
 """
 
 from contextlib import ExitStack
@@ -26,11 +26,11 @@ from scipy.interpolate import interpn
 from pyproj.datadir import get_user_data_dir
 
 import CONFIGURATION as CONFIG
-from MapData import write_map
+from .MapData import write_map
 
 
 # ---- Output File and Group ---- #
-FILENAME = CONFIG.TERRAIN_MAP
+FILENAME = Path(__file__).resolve().parents[1] / CONFIG.TERRAIN_MAP
 GROUP = CONFIG.TERRAIN_GROUP
 
 # ---- Map Settings ---- #
