@@ -62,7 +62,7 @@ launch-site inputs are latitude and longitude.
   - $\mathbf F = -2\,\boldsymbol\Omega_B\times\mathbf P$
   - $\mathbf M = 2(I\boldsymbol\Omega_B)\times\boldsymbol\omega - \mathrm{tr}(I)\,\boldsymbol\Omega_B\times\boldsymbol\omega - 2\,\mathbf h\times(\boldsymbol\Omega_B\times\mathbf v)$
 - `EARTH_ROTATION` in `CONFIGURATION/DYNAMICS.py` defaults to True. False sets $\boldsymbol\Omega = 0$ (drops Coriolis only;
-  gravity stays plumb-line). Earth initializes `Vehicle.EARTH_RATE_LAUNCH` in place before Dynamics is imported by `Flight.py`. Dynamics reads the shared vector from Vehicle rather than importing Environment. Coriolis loads are included in Motion.py alongside the other applied loads.
+  gravity stays plumb-line). Earth initializes `Vehicle.EARTH_RATE_LAUNCH` in place before Dynamics is imported by `Flight.py`. Dynamics reads the shared vector from Vehicle rather than importing Environment. Coriolis loads are included in Motion.py before ground-support gating.
 - `ANGULAR_VELOCITY` is the rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
 - The force uses total relative linear momentum. The moment uses rigid-body velocity and the current mass moments; a separate internal-flow Coriolis moment is not modeled.
 
@@ -71,17 +71,10 @@ launch-site inputs are latitude and longitude.
 - Altitude/terrain: AGL at liftoff ~ 0; tracks consistent with the terrain map.
 - Rotation on vs off: a ~130 km apogee shot should land ~3 km apart (mostly westward).
 
-### 8. Stationary support and rail constraint
-
-- Both initial settings in `CONFIGURATION/DYNAMICS.py` are Boolean. Runtime latches are numeric States.
-- Stationary support releases when the required axial reaction becomes negative. The rail permits only axial translation after support release and clears at `RAIL_LENGTH` of travel. Both releases latch through mechanical events independent of valve commands.
-- Rail defines six algebraic reaction balances. The constrained linear momentum rates equal the internal momentum rate; while held the angular momentum rate is zero, and while on the rail it equals the derivative of the angular momentum required for axial translation. Permitted directions have zero reaction. Internal angular momentum is currently zero, as in Kinetics.
-- Kinetics and Kinematics retain the unconstrained governing equations. FullFlow supplies derivatives of the required momenta. Consistent initial momenta are necessary; rate constraints do not correct an initial momentum mismatch.
-- Reactions are tracked and vanish after release. The ideal rail is bilateral and frictionless; derivative coupling, initialization and integrated flight validation remain pending.
-
 ## Later
 
-- **Rail geometry:** replace the idealized travel distance with physical guide geometry and set the true starting CG height above the ground. Unilateral base contact and individual guide release are not yet modeled.
+- **Rail constraint:** keep the vehicle on the rail until it fully leaves it; also sets the
+  true starting CG height above the ground.
 - **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
 - **Atmosphere map:** axes (geodetic altitude, latitude, longitude), evaluated at the
   configured launch time. Horizontal coverage follows the terrain map. Current

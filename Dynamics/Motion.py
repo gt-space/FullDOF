@@ -27,9 +27,6 @@ from Vehicle import (
     CG_WET_BODY,
     FORCE_BODY,
     GROUND_SUPPORT_ACTIVE,
-    RAIL_ACTIVE,
-    RAIL_FORCE_BODY,
-    RAIL_MOMENT_BODY,
     MOMENT_BODY,
     THRUST,
     GRAVITY,
@@ -42,7 +39,6 @@ from Vehicle import (
 from .Coriolis import Coriolis
 from .Kinetics import Kinetics
 from .Kinematics import Kinematics
-from .Rail import rail_constraints
 from .Frames import (
     quaternion_to_rotation_matrix,
     quaternion_from_rail,
@@ -107,18 +103,14 @@ APPLIED_MOMENT_BODY = (
 )
 
 
-# ---- Net Body Loads ---- #
-FORCE_BODY <<= APPLIED_FORCE_BODY + RAIL_FORCE_BODY
-MOMENT_BODY <<= APPLIED_MOMENT_BODY + RAIL_MOMENT_BODY
+# ---- Temporary Stationary Support ---- #
+FORCE_BODY <<= (1.0 - GROUND_SUPPORT_ACTIVE) * APPLIED_FORCE_BODY
+MOMENT_BODY <<= (1.0 - GROUND_SUPPORT_ACTIVE) * APPLIED_MOMENT_BODY
 
 
 
 
 # ---- Momentum ---- #
-PORTS = [
-    (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
-]
-
 VehicleMomentum = Kinetics(
     f"{CONFIG.NAME} Kinetics",
     Vehicle,
@@ -133,28 +125,9 @@ VehicleMomentum = Kinetics(
     angular_velocity=ANGULAR_VELOCITY,
     linear_rate=StateArray([State() for _ in range(3)]),
     angular_rate=StateArray([State() for _ in range(3)]),
-    ports=PORTS,
-)
-
-
-# ---- Constraints ---- #
-rail_constraints(
-    f"{CONFIG.NAME} Rail",
-    Vehicle,
-    position=POSITION,
-    origin=np.asarray(CONFIG.POSITION, dtype=float),
-    direction=quaternion_to_rotation_matrix(QUATERNION.value)[:, 2],
-    length=CONFIG.RAIL_LENGTH,
-    ground_support=GROUND_SUPPORT_ACTIVE,
-    rail_active=RAIL_ACTIVE,
-    mass=WET_MASS,
-    first_moment=FIRST_MOMENT_BODY,
-    linear_momentum=LINEAR_MOMENTUM_BODY,
-    linear_rate=VehicleMomentum.linear_rate,
-    angular_rate=VehicleMomentum.angular_rate,
-    ports=PORTS,
-    reaction_force=RAIL_FORCE_BODY,
-    reaction_moment=RAIL_MOMENT_BODY,
+    ports=[
+        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
+    ],
 )
 
 # ---- Inertial Velocity ---- #

@@ -98,11 +98,8 @@ WX, WY, WZ = ANGULAR_VELOCITY
 # ---- Body Frame: Angular Acceleration [rad/s^2] ---- #
 ANGULAR_ACCELERATION = StateArray([State() for _ in range(3)])
 
-# ---- Constraints ---- #
-GROUND_SUPPORT_ACTIVE = State(float(CONFIG.GROUND_SUPPORT_ACTIVE))
-RAIL_ACTIVE = State(float(CONFIG.RAIL_ACTIVE))
-RAIL_FORCE_BODY = StateArray.full((3,), 0.0)
-RAIL_MOMENT_BODY = StateArray.full((3,), 0.0)
+# ---- Ground Support ---- #
+GROUND_SUPPORT_ACTIVE = State(CONFIG.GROUND_SUPPORT_ACTIVE)
 
 # ---- Body Frame: Forces [N] ---- #
 FORCE_BODY = StateArray([State() for _ in range(3)])
@@ -348,9 +345,6 @@ Vehicle.track("Fuel Liquid Volume [L]", FUEL_TANK_LIQUID_VOLUME / liter)
 
 # ---- Main Valve & Shutdown Tracks ---- #
 Vehicle.track("Ground Support Active", GROUND_SUPPORT_ACTIVE)
-Vehicle.track("Rail Active", RAIL_ACTIVE)
-Vehicle.track("Constraint Force Body [N]", RAIL_FORCE_BODY)
-Vehicle.track("Constraint Moment Body [N*m]", RAIL_MOMENT_BODY)
 Vehicle.track("OMV State", OMV_STATE)
 Vehicle.track("FMV State", FMV_STATE)
 Vehicle.track("Shutdown Sequence", COMBUSTION_STATE)

@@ -13,6 +13,7 @@ from Vehicle import (
     Vehicle,
     OMV_STATE,
     FMV_STATE,
+    GROUND_SUPPORT_ACTIVE,
     OX_TANK_LIQUID_VOLUME,
     FUEL_TANK_LIQUID_VOLUME
 )
@@ -76,6 +77,14 @@ OpenMainValves = fplt.Trace(
     role="command",
 )
 
+ReleaseGroundSupport = fplt.Trace(
+    x=[0.0, CONFIG.T_FINAL],
+    y=[0.0, 0.0],
+    name="Release Ground Support",
+    role="command",
+)
+
+
 # ---- Main Valve Shutdown ---- #
 CloseMainValves = fplt.Trace(
     x=[0.0, CONFIG.T_FINAL],
@@ -88,6 +97,7 @@ MainValveSequence = Sequence("Main Valve Sequence", Vehicle)
 
 MainValveSequence.command(FMV_STATE, OpenMainValves, condition=CONFIG.MAIN_VALVE_OPEN_TIME)
 MainValveSequence.command(OMV_STATE, OpenMainValves, condition=CONFIG.MAIN_VALVE_OPEN_TIME)
+MainValveSequence.command(GROUND_SUPPORT_ACTIVE, ReleaseGroundSupport, condition=CONFIG.MAIN_VALVE_OPEN_TIME)
 
 # Register shutdown last so it overrides the startup commands.
 
