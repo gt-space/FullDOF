@@ -12,8 +12,6 @@ from Vehicle import (
     AMBIENT_TEMPERATURE,
     AMBIENT_DENSITY,
     AMBIENT_SPEED_OF_SOUND,
-    AMBIENT_DYNAMIC_VISCOSITY,
-    AMBIENT_MEAN_FREE_PATH,
 )
 
 
@@ -35,5 +33,3 @@ AMBIENT_TEMPERATURE <<= Atmosphere.temperature
 AMBIENT_DENSITY <<= Atmosphere.density
 
 AMBIENT_SPEED_OF_SOUND <<= Atmosphere.speed_of_sound
-AMBIENT_DYNAMIC_VISCOSITY <<= Atmosphere.dynamic_viscosity
-AMBIENT_MEAN_FREE_PATH <<= Atmosphere.mean_free_path

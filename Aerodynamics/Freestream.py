@@ -15,14 +15,8 @@ class Freestream(Component):
         network: Network,
         velocity_body: StateArray,
         airspeed: State,
-        density: State,
         speed_of_sound: State,
-        dynamic_viscosity: State,
-        mean_free_path: State,
-        reference_length: State,
         mach_number: State,
-        reynolds_number: State,
-        knudsen_number: State,
         angle_of_attack: State = None,
         sideslip_angle: State = None,
         total_angle_of_attack: State = None,
@@ -33,13 +27,8 @@ class Freestream(Component):
 
         vx, vy, vz = self.velocity_body.value
         speed = self.airspeed.value
-        length = self.reference_length.value
 
         self.mach_number.value = speed / self.speed_of_sound.value
-        self.reynolds_number.value = (
-            self.density.value * speed * length / self.dynamic_viscosity.value
-        )
-        self.knudsen_number.value = self.mean_free_path.value / length
 
         if speed < 1e-6:
             self.angle_of_attack.value = 0.0

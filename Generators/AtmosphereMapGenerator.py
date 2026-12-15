@@ -155,18 +155,8 @@ def generate():
     gamma = 1.0 + number_density / (number_densities @ cv_over_k)
     speed_of_sound = np.sqrt(gamma * pressure / density)
 
-    # Dry-air transport approximation.
-    dynamic_viscosity = (
-        1.716e-5 * (temperature / 273.15)**1.5
-        * (273.15 + 110.4) / (temperature + 110.4)
-    )
-    mean_free_path = dynamic_viscosity * np.sqrt(
-        np.pi / (2.0 * density * pressure)
-    )
-
-    if any(not np.isfinite(value).all() or np.any(value <= 0.0)
-           for value in (speed_of_sound, dynamic_viscosity, mean_free_path)):
-        raise ValueError("Invalid atmospheric acoustic or transport properties.")
+    if not np.isfinite(speed_of_sound).all() or np.any(speed_of_sound <= 0.0):
+        raise ValueError("Invalid atmospheric speed of sound.")
 
     filename = root / CONFIG.ATMOSPHERE_MAP
     write_map(
@@ -182,8 +172,6 @@ def generate():
             "temperature": temperature,
             "density": density,
             "speed_of_sound": speed_of_sound,
-            "dynamic_viscosity": dynamic_viscosity,
-            "mean_free_path": mean_free_path,
         },
         metadata={
             "model": "NRLMSIS 2.1",
@@ -203,11 +191,7 @@ def generate():
             "temperature_units": "K",
             "density_units": "kg/m^3",
             "speed_of_sound_units": "m/s",
-            "dynamic_viscosity_units": "Pa*s",
-            "mean_free_path_units": "m",
             "heat_capacity_model": "Frozen-vibration ideal neutral gas mixture",
-            "viscosity_model": "Dry-air Sutherland law",
-            "mean_free_path_model": "Viscosity-based kinetic theory estimate",
         },
     )
     print(f"Wrote {filename}")

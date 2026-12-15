@@ -31,7 +31,6 @@ Vehicle = Network(f"{CONFIG.NAME}")
 
 # ---- Layout Map ---- #
 LAYOUT_MAP = fplt.open(CONFIG.LAYOUT_MAP)
-BODY_DIAMETER = float(LAYOUT_MAP.read("vehicle/body_diameter"))
 
 COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volume"))
 OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
@@ -132,8 +131,6 @@ AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()
 AMBIENT_DENSITY = State()
 AMBIENT_SPEED_OF_SOUND = State()
-AMBIENT_DYNAMIC_VISCOSITY = State()
-AMBIENT_MEAN_FREE_PATH = State()
 
 GRAVITY = StateArray.full((3,), 0.0)
 
@@ -155,8 +152,6 @@ AIR_VX_BODY, AIR_VY_BODY, AIR_VZ_BODY = AIR_RELATIVE_VELOCITY_BODY
 AIRSPEED = State()
 DYNAMIC_PRESSURE = State()
 MACH_NUMBER = State()
-REYNOLDS_NUMBER = State()
-KNUDSEN_NUMBER = State()
 
 ANGLE_OF_ATTACK = State()
 SIDESLIP_ANGLE = State()
@@ -306,8 +301,6 @@ Vehicle.track("Ambient Pressure [psia]", AMBIENT_PRESSURE / psi)
 Vehicle.track("Ambient Temperature [K]", AMBIENT_TEMPERATURE)
 Vehicle.track("Ambient Density [kg/m3]", AMBIENT_DENSITY)
 Vehicle.track("Ambient Speed of Sound [m/s]", AMBIENT_SPEED_OF_SOUND)
-Vehicle.track("Ambient Dynamic Viscosity [Pa*s]", AMBIENT_DYNAMIC_VISCOSITY)
-Vehicle.track("Ambient Mean Free Path [m]", AMBIENT_MEAN_FREE_PATH)
 Vehicle.track("Gravity [m/s2]", GRAVITY)
 
 # ---- Aerodynamic Tracks ---- #
@@ -318,8 +311,6 @@ Vehicle.track("Wind Velocity Inertial [m/s]", WIND_VELOCITY)
 Vehicle.track("Airspeed [m/s]", AIRSPEED)
 Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 Vehicle.track("Mach Number", MACH_NUMBER)
-Vehicle.track("Reynolds Number", REYNOLDS_NUMBER)
-Vehicle.track("Knudsen Number", KNUDSEN_NUMBER)
 
 # ---- Liquid Settling Tracks ---- #
 Vehicle.track("Liquid Settling Direction Body", LIQUID_SETTLING_DIRECTION_BODY)

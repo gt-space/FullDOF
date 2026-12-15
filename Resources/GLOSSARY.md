@@ -48,8 +48,6 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `AMBIENT_TEMPERATURE` | State | Atmospheric temperature [K]. | Ambient Temperature [K] |
 | `AMBIENT_DENSITY` | State | Atmospheric mass density [kg/m³]. | Ambient Density [kg/m3] |
 | `AMBIENT_SPEED_OF_SOUND` | State | Mapped speed of sound from pressure, density and neutral-species heat capacity ratio [m/s]. | Ambient Speed of Sound [m/s] |
-| `AMBIENT_DYNAMIC_VISCOSITY` | State | Dry-air Sutherland viscosity [Pa·s]. | Ambient Dynamic Viscosity [Pa*s] |
-| `AMBIENT_MEAN_FREE_PATH` | State | Viscosity-based molecular mean free path estimate [m]. | Ambient Mean Free Path [m] |
 | `GRAVITY` | StateArray | Effective gravity (J2 plus centrifugal) in launch axes [m/s²]. | Gravity [m/s2] |
 | `WIND_VELOCITY` | StateArray | Wind in launch axes [m/s]; currently zero. | Wind Velocity Inertial [m/s] |
 | `AIR_RELATIVE_VELOCITY_LAUNCH` | StateArray | Vehicle velocity minus wind, launch axes [m/s]. | — |
@@ -57,8 +55,6 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `AIRSPEED` | State | Magnitude of air-relative velocity [m/s]. | Airspeed [m/s] |
 | `DYNAMIC_PRESSURE` | State | Half density times airspeed squared [Pa]. | Dynamic Pressure [psia] |
 | `MACH_NUMBER` | State | Airspeed divided by speed of sound. | Mach Number |
-| `REYNOLDS_NUMBER` | State | Density times airspeed times body diameter divided by dynamic viscosity. | Reynolds Number |
-| `KNUDSEN_NUMBER` | State | Mean free path divided by body diameter. | Knudsen Number |
 | `ANGLE_OF_ATTACK` | State | Body flow angle [rad]. | Angle of Attack [deg] |
 | `SIDESLIP_ANGLE` | State | Body sideslip angle [rad]. | Sideslip Angle [deg] |
 | `TOTAL_ANGLE_OF_ATTACK` | State | Total off-axis flow angle [rad]. | Total AoA [deg] |
@@ -134,7 +130,6 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 |---|---|---|
 | `Vehicle` | Network | FullFlow simulation network. |
 | `LAYOUT_MAP`, `FLUIDS_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, fluid-property and terrain data. |
-| `BODY_DIAMETER` | float | Body diameter read from `vehicle/body_diameter` [m]; freestream reference length. |
 | `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
 | `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
 
@@ -149,14 +144,14 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
 | Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
-| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density, speed of sound, viscosity and mean free path at altitude, latitude and longitude. |
+| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
 | Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions, including Coriolis; support gating is applied to the net loads. |
-| Aerodynamics/Freestream.py | Freestream | Computes flow angles, Mach, Reynolds and Knudsen numbers using a supplied reference length. |
-| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles and dimensionless freestream numbers. |
+| Aerodynamics/Freestream.py | Freestream | Computes flow angles and Mach number from body-relative airflow and speed of sound. |
+| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles and Mach number. |
 | Layout/FluidDistribution.py | FluidDistribution, load_geometry, prepare_direction | Loads tank cells, prepares settling-direction geometry and computes liquid distribution. |
 | Layout/Layout.py | COPVFluidDistribution, OxFluidDistribution, FuelFluidDistribution, VehicleInertia | Instantiates container distributions and aggregate mass properties. |
 | Layout/Inertia.py | Inertia | Combines dry and fluid mass properties to obtain wet mass, first moment, CG and inertia. |
