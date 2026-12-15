@@ -16,6 +16,7 @@ from Vehicle import (
     QUATERNION,
     QUATERNION_RATE,
     ROTATION_BODY_TO_LAUNCH,
+    EARTH_RATE_LAUNCH,
     ANGULAR_VELOCITY,
     ANGULAR_ACCELERATION,
     LINEAR_MOMENTUM_BODY,
@@ -35,6 +36,7 @@ from Vehicle import (
     AIR_RELATIVE_VELOCITY_LAUNCH,
 )
 
+from .Coriolis import Coriolis
 from .Kinetics import Kinetics
 from .Kinematics import Kinematics
 from .Frames import (
@@ -76,11 +78,28 @@ THRUST_BODY = THRUST * NOZZLE_DIRECTION_BODY
 
 
 
+# ---- Coriolis ---- #
+VehicleCoriolis = Coriolis(
+    f"{CONFIG.NAME} Coriolis",
+    Vehicle,
+    earth_rate=EARTH_RATE_LAUNCH,
+    rotation=ROTATION_BODY_TO_LAUNCH,
+    linear_momentum=LINEAR_MOMENTUM_BODY,
+    first_moment=FIRST_MOMENT_BODY,
+    inertia=INERTIA_ABOUT_DRY_CG,
+    velocity=VELOCITY_BODY,
+    angular_velocity=ANGULAR_VELOCITY,
+    force=StateArray.full((3,), 0.0),
+    moment=StateArray.full((3,), 0.0),
+)
+
+
 # ---- Applied Body Loads ---- #
-APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY
+APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY + VehicleCoriolis.force
 APPLIED_MOMENT_BODY = (
     -THRUST_BODY.cross(NOZZLE_POSITION_BODY)
     + CG_WET_BODY.cross(WEIGHT_BODY)
+    + VehicleCoriolis.moment
 )
 
 

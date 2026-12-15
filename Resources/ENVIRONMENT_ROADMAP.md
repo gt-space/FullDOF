@@ -59,13 +59,14 @@ launch-site inputs are latitude and longitude.
 - `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).
 - After this step: round Earth with effective gravity; Coriolis is added separately.
 
-### 6. Earth rotation (Coriolis) — pending
+### 6. Earth rotation (Coriolis)
 - `Dynamics/Coriolis.py` component, body axes, about the dry-CG reference point:
   - $\mathbf F = -2\,\boldsymbol\Omega_B\times\mathbf P$
   - $\mathbf M = 2(I\boldsymbol\Omega_B)\times\boldsymbol\omega - \mathrm{tr}(I)\,\boldsymbol\Omega_B\times\boldsymbol\omega - 2\,\mathbf h\times(\boldsymbol\Omega_B\times\mathbf v)$
 - `EARTH_ROTATION` in `CONFIGURATION/DYNAMICS.py` defaults to True. False sets $\boldsymbol\Omega = 0$ (drops Coriolis only;
-  gravity stays plumb-line). Earth initializes `Vehicle.EARTH_RATE_LAUNCH` in place before Dynamics is imported by `Flight.py`. Dynamics reads the shared vector from Vehicle rather than importing Environment. Coriolis loads are not yet implemented.
-- `ANGULAR_VELOCITY` becomes rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
+  gravity stays plumb-line). Earth initializes `Vehicle.EARTH_RATE_LAUNCH` in place before Dynamics is imported by `Flight.py`. Dynamics reads the shared vector from Vehicle rather than importing Environment. Coriolis loads are included in Motion.py before ground-support gating.
+- `ANGULAR_VELOCITY` is the rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
+- The force uses total relative linear momentum. The moment uses rigid-body velocity and the current mass moments; a separate internal-flow Coriolis moment is not modeled.
 
 ### 7. Verification — pending integrated flight tests
 - On the pad: gravity ~ [0, 0, -9.799] m/s^2, position stays at zero during the hold.
