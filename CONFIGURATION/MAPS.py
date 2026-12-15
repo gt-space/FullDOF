@@ -22,3 +22,11 @@ PRESSURANT_GROUP        = "pressurant"
 ATMOSPHERE_MAP          = "Maps/ATMOSPHERE_MAP.h5"
 
 ATMOSPHERE_GROUP        = "atmosphere"
+
+
+
+
+# ---- Terrain Map ---- #
+TERRAIN_MAP             = "Maps/TERRAIN_MAP.h5"
+
+TERRAIN_GROUP           = "terrain"
