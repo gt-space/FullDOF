@@ -139,7 +139,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | geodetic_to_ecef, ecef_to_geodetic | Forward/inverse WGS84 coordinate transformations. |
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
 | Environment/Earth.py | PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry; not states or independently tracked. |
-| Vehicle.py | EARTH_RATE, EARTH_RATE_LAUNCH | Physical Earth rotation rate (float) and launch-frame rotation vector (NumPy array) [rad/s]. The vector is zero when `CONFIG.EARTH_ROTATION` is False; the physical scalar remains unchanged for gravity. Neither is tracked. |
+| Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
+| Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature and density at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |

@@ -41,7 +41,7 @@ launch-site inputs are latitude and longitude.
 - Read `pad/position` through the FullPlot terrain map handle in Vehicle.py; error if its lat/lon differ from config.
 - Pad ECEF position: $\mathbf r_{pad} = \mathbf r_E(\phi_0, \lambda_0, h_{pad})$.
 - Launch-frame rotation: $C_{E\leftarrow L} = [\hat e\ \hat n\ \hat u]$ at the pad.
-- Earth rate in launch-frame axes, defined in `Vehicle.py`: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
+- Earth rate in launch-frame axes, calculated in `Earth.py` and stored in `Vehicle.py`: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
 
 ### 4. Vehicle position each step (Earth.py)
 - ECEF -> geodetic added to `Earth.py` (fixed-point latitude iteration).
@@ -64,7 +64,7 @@ launch-site inputs are latitude and longitude.
   - $\mathbf F = -2\,\boldsymbol\Omega_B\times\mathbf P$
   - $\mathbf M = 2(I\boldsymbol\Omega_B)\times\boldsymbol\omega - \mathrm{tr}(I)\,\boldsymbol\Omega_B\times\boldsymbol\omega - 2\,\mathbf h\times(\boldsymbol\Omega_B\times\mathbf v)$
 - `EARTH_ROTATION` in `CONFIGURATION/DYNAMICS.py` defaults to True. False sets $\boldsymbol\Omega = 0$ (drops Coriolis only;
-  gravity stays plumb-line). The launch-frame rate is exposed as `Vehicle.EARTH_RATE_LAUNCH` for use by dynamics. Coriolis loads are not yet implemented.
+  gravity stays plumb-line). Earth initializes `Vehicle.EARTH_RATE_LAUNCH` in place before Dynamics is imported by `Flight.py`. Dynamics reads the shared vector from Vehicle rather than importing Environment. Coriolis loads are not yet implemented.
 - `ANGULAR_VELOCITY` becomes rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
 
 ### 7. Verification — pending integrated flight tests

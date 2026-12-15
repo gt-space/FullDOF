@@ -53,12 +53,7 @@ TERRAIN_MAP = fplt.open(CONFIG.TERRAIN_MAP)
 # ============================================================================
 
 # ---- Earth Rotation [rad/s] ---- #
-EARTH_RATE = 7.292115e-5
-EARTH_RATE_LAUNCH = EARTH_RATE * np.array([
-    0.0,
-    np.cos(CONFIG.LATITUDE * degree),
-    np.sin(CONFIG.LATITUDE * degree),
-]) if CONFIG.EARTH_ROTATION else np.zeros(3)
+EARTH_RATE_LAUNCH = np.zeros(3)
 
 # ---- Inertial Frame: Position [m] ---- #
 POSITION = StateArray([State(v) for v in CONFIG.POSITION])
