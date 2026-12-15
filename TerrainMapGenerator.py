@@ -5,8 +5,6 @@ Run from the repository root: python TerrainMapGenerator.py
 """
 
 from contextlib import ExitStack
-import datetime
-import json
 import math
 import os
 import ssl
@@ -18,7 +16,6 @@ from pathlib import Path
 
 import certifi
 
-import h5py
 import numpy as np
 import rasterio
 from rasterio.enums import Resampling
@@ -29,6 +26,7 @@ from scipy.interpolate import interpn
 from pyproj.datadir import get_user_data_dir
 
 import CONFIGURATION as CONFIG
+from MapData import write_map
 
 
 # ---- Output File and Group ---- #
@@ -275,53 +273,6 @@ def geoid_height(latitude, longitude):
         raise ValueError("EGM2008 returned non-finite geoid heights")
 
     return N
-
-
-# ---- Write Map ---- #
-def write_map(filename, group, axes, outputs, metadata):
-    """Write a rectangular-grid map in one shot, in the same layout as fullplot.generate_map
-    (readable by fullflow Map.from_hdf5). axes: list of (name, values, units); outputs: {name: array}.
-    Writes a temporary file and renames it at the end, so a failed run never leaves a partial map."""
-    shape = tuple(len(values) for _, values, _ in axes)
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    temporary = filename + ".tmp"
-
-    with h5py.File(temporary, "w") as file:
-        file.attrs["fullplot_format"] = "fullplot-hdf5"
-        file.attrs["fullplot_schema_version"] = 1
-        file.attrs["map_schema"] = "rectangular-grid-map-v1"
-        file.attrs["created_utc"] = now
-        file.attrs["updated_utc"] = now
-
-        map_group = file.create_group(group)
-        map_group.attrs["kind"] = "map"
-        map_group.attrs["name"] = group
-        map_group.attrs["map_format"] = "rectangular-grid-map-v1"
-        map_group.attrs["created_utc"] = now
-        map_group.attrs["axis_order"] = json.dumps([name for name, _, _ in axes])
-        map_group.attrs["output_names"] = json.dumps(list(outputs))
-        map_group.attrs["constants"] = json.dumps({})
-        map_group.attrs["metadata"] = json.dumps(metadata)
-
-        for name, values, units in axes:
-            dataset = map_group.create_dataset(f"axes/{name}", data=np.asarray(values, dtype=float))
-            dataset.attrs["name"] = name
-            dataset.attrs["units"] = units
-            dataset.attrs["spacing"] = "values"
-
-        for name, values in outputs.items():
-            values = np.asarray(values, dtype=float)
-
-            if values.shape != shape or not np.isfinite(values).all():
-                raise ValueError(f"Output '{name}' must be finite with shape {shape}, got {values.shape}")
-
-            map_group.create_dataset(f"outputs/{name}", data=values, compression="gzip", shuffle=True)
-
-        map_group.create_dataset("status/success", data=np.ones(shape, dtype=bool), compression="gzip")
-
-    os.replace(temporary, filename)
-
-
 
 
 # ---- Generate Map ---- #

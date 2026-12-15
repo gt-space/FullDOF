@@ -22,6 +22,10 @@ By default, DEM tiles are read over HTTPS and the geoid grid is downloaded once.
 
 For offline generation, set `DEM_DIRECTORY` to a directory containing the original Copernicus tile GeoTIFFs and `GEOID_FILE` to the local [EGM2008 grid](https://cdn.proj.org/us_nga_egm08_25.tif). Use the original tile filenames from the public [Copernicus bucket](https://copernicus-dem-30m.s3.amazonaws.com/). Missing tile errors include the source URL. No DEM cache is required. Local files must cover the requested map box.
 
+### Atmosphere maps
+
+Run `python AtmosphereMapGenerator.py` after generating a terrain map for the configured launch location. The atmosphere map uses WGS84 ellipsoidal height; regenerate older launch-relative atmosphere maps before running Flight.py. Map resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
+
 ### HDF5 Files
 
 FullFlow and [FullPlot](https://pypi.org/project/fullplot/), two of the main dependencies for this code, natively work with HDF5 file types (.h5). Therefore, the property maps and solution files will all be HDF5 files. To easily view them, you can online HDF5 viewers HDF5 extensions in VSCode. [NetCDF Viewer & HDF5 Viewer (NC Viewer, H5 Viewer) by Zovo](https://marketplace.visualstudio.com/items?itemName=zovo.hdf5-netcdf-explorer) is very convenient for its table and plot views, so you don't have to manually plot each time you get a new solution file. When you are ready to manually plot, use FullPlot.

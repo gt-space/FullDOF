@@ -50,8 +50,13 @@ FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
 POSITION = StateArray([State(v) for v in CONFIG.POSITION])
 X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
 
+POSITION_ECEF = StateArray.full((3,), 0.0)
+LATITUDE = State(CONFIG.LATITUDE)
+LONGITUDE = State(CONFIG.LONGITUDE)
+GEODETIC_ALTITUDE = State()
+GROUND_HEIGHT = State()
 ALTITUDE = State()
-ALTITUDE <<= Z
+HEIGHT_ABOVE_GROUND = State()
 
 # ---- Inertial Frame: Velocity [m/s] ---- #
 VELOCITY = StateArray([State() for _ in range(3)])
@@ -122,10 +127,10 @@ AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()
 AMBIENT_DENSITY = State()
 
-GRAVITY = State()
+GRAVITY = StateArray.full((3,), 0.0)
 
 # ---- Wind Velocity [m/s] ---- #
-WIND_VELOCITY = StateArray([State(v) for v in CONFIG.WIND_VELOCITY])
+WIND_VELOCITY = StateArray.full((3,), 0.0)
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
 # ---- Air-Relative Velocity: Inertial Frame [m/s] ---- #
@@ -262,12 +267,18 @@ THRUST = State()
 
 
 # ---- Kinematics Tracks ---- #
-Vehicle.track("Position Inertial [km]", POSITION / kilo)
+Vehicle.track("Position Launch [km]", POSITION / kilo)
 Vehicle.track("Velocity Inertial [m/s]", VELOCITY)
 Vehicle.track("Velocity Body [m/s]", VELOCITY_BODY)
 
-Vehicle.track("Altitude [ft]", Z / foot)
-Vehicle.track("Altitude [km]", Z / kilo)
+Vehicle.track("Altitude [ft]", ALTITUDE / foot)
+Vehicle.track("Altitude [km]", ALTITUDE / kilo)
+Vehicle.track("Position ECEF [km]", POSITION_ECEF / kilo)
+Vehicle.track("Latitude [deg]", LATITUDE)
+Vehicle.track("Longitude [deg]", LONGITUDE)
+Vehicle.track("Geodetic Altitude [m]", GEODETIC_ALTITUDE)
+Vehicle.track("Ground Height [m]", GROUND_HEIGHT)
+Vehicle.track("Height Above Ground [m]", HEIGHT_ABOVE_GROUND)
 
 # ---- Acceleration Tracks ---- #
 Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)

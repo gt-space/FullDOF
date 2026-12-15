@@ -22,10 +22,10 @@ launch-site inputs are latitude and longitude.
 
 ## Steps
 
-### 1. WGS84 geometry - DONE
-`Environment/WGS84.py`: WGS84 constants, geodetic -> ECEF, local ENU -> ECEF matrix.
+### 1. WGS84 geometry
+`Environment/WGS84.py`: WGS84 constants, geodetic <-> ECEF, local ENU -> ECEF matrix.
 
-### 2. Terrain map generator - IN PROGRESS
+### 2. Terrain map generator
 `TerrainMapGenerator.py` (repo root), writes `Maps/TERRAIN_MAP.h5`, group `terrain`.
 - Merge Copernicus tiles onto a 1 arcsec grid with Rasterio.
 - Block-average to the 15 arcsec map grid.
@@ -35,9 +35,8 @@ launch-site inputs are latitude and longitude.
 - Map: `height(latitude, longitude)` [m above ellipsoid].
 - Config: `TERRAIN_MAP`, `TERRAIN_GROUP` in `CONFIGURATION/MAPS.py`.
 - Write compressed arrays with h5py in the FullPlot rectangular-grid map schema.
-- Requirements: `requirements-maps.txt`. No account or API key is required; terrain generation requires network access and source coverage.
-- Check: `test.py` reads the map, compares the fullflow `Map` value at the pad with the
-  fine-grid pad value, and plots the terrain.
+- Requirements: `requirements.txt`. No account or API key is required; source coverage is required. Local DEM and geoid files permit offline generation.
+- Check the fine-grid pad height against the block-averaged map value; they may differ.
 
 ### 3. `Environment/Earth.py`: launch site
 - Read pad ground height from the terrain map metadata; error if its lat/lon differ from config.
@@ -45,11 +44,11 @@ launch-site inputs are latitude and longitude.
 - Launch-frame rotation: $C_{E\leftarrow L} = [\hat e\ \hat n\ \hat u]$ at the pad.
 - Earth rate in launch-frame axes: $\boldsymbol\Omega_L = \omega_E[0,\ \cos\phi_0,\ \sin\phi_0]$.
 
-### 4. Vehicle position each step
+### 4. Vehicle position each step (Earth.py)
 - ECEF -> geodetic added to `WGS84.py` (fixed-point latitude iteration).
 - Component: launch-frame `POSITION` -> `POSITION_ECEF`, `LATITUDE`, `LONGITUDE`,
   `GEODETIC_ALTITUDE` ($\mathbf r_E = \mathbf r_{pad} + C_{E\leftarrow L}\mathbf r_L$).
-- Terrain `Map` on (latitude, longitude) -> ground height under the vehicle.
+- Terrain `Map` in `Earth.py` on (latitude, longitude) -> ground height under the vehicle.
 - `ALTITUDE` = height above pad; height above ground $h_{AGL} = h - h_{ground}(\phi, \lambda)$.
 - Tracks: launch-frame position, latitude, longitude, altitudes.
 - Note: launch-frame Z is not altitude (ground is ~183 m below Z = 0 at 30 mi).
@@ -61,7 +60,7 @@ launch-site inputs are latitude and longitude.
 - `Atmosphere.py` stops supplying gravity (load only pressure, temperature, density).
 - After this step: round Earth with effective gravity; Coriolis is added separately.
 
-### 6. Earth rotation (Coriolis)
+### 6. Earth rotation (Coriolis) — pending
 - `Dynamics/Coriolis.py` component, body axes, about the dry-CG reference point:
   - $\mathbf F = -2\,\boldsymbol\Omega_B\times\mathbf P$
   - $\mathbf M = 2(I\boldsymbol\Omega_B)\times\boldsymbol\omega - \mathrm{tr}(I)\,\boldsymbol\Omega_B\times\boldsymbol\omega - 2\,\mathbf h\times(\boldsymbol\Omega_B\times\mathbf v)$
@@ -69,7 +68,7 @@ launch-site inputs are latitude and longitude.
   gravity stays plumb-line).
 - `ANGULAR_VELOCITY` becomes rate relative to the Earth (gyro rate = that + $\boldsymbol\Omega_B$).
 
-### 7. Verification
+### 7. Verification — pending integrated flight tests
 - On the pad: gravity ~ [0, 0, -9.799] m/s^2, position stays at zero during the hold.
 - Altitude/terrain: AGL at liftoff ~ 0; tracks consistent with the terrain map.
 - Rotation on vs off: a ~130 km apogee shot should land ~3 km apart (mostly westward).
@@ -81,5 +80,5 @@ launch-site inputs are latitude and longitude.
 - **Landing detection:** stop on $h_{AGL} \le 0$ using the terrain map.
 - **Atmosphere map upgrade:** axes (geodetic altitude, latitude, longitude); outputs
   P, T, rho, R, gamma, speed of sound, viscosity, mean free path, wind ENU; optional
-  sounding blend. Then remove `ELEVATION` from config (it is only used by the current
-  `AtmosphereMapGenerator.py`).
+  sounding blend. The current one-dimensional atmosphere map uses WGS84 ellipsoidal
+  altitude and no gravity output; launch elevation comes from the terrain map.

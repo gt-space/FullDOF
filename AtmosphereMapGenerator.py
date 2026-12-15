@@ -1,13 +1,4 @@
-"""Generate a launch-relative atmosphere and gravity map for SixDOF.
-
-The map altitude axis is metres above the launch pad (zero at launch).
-NRLMSIS expects WGS84 geodetic height in km. For now, CONFIG.ELEVATION is
-approximated as WGS84 ellipsoidal height; apply the geoid correction here
-when the elevation datum is known. No frame rotations are performed.
-
-Gravity is WGS84 normal gravity (downward magnitude, m/s^2) evaluated at
-fixed launch latitude using the second-order height expansion.
-"""
+"""Generate an NRLMSIS atmosphere map on WGS84 ellipsoidal height."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,37 +8,22 @@ import numpy as np
 from scipy.constants import (
     Boltzmann,
 )
-import fullplot as fplt
+from MapData import read_pad_height, write_map
 
 import CONFIGURATION as CONFIG
 
 
-# NRLMSIS needs a centered 81-day F10.7 average. Allow time for the entire
-# observation window to become available for historical dates.
+# ---- Map Settings ---- #
+MIN_ALTITUDE = 0.0
+MAX_ALTITUDE = 200000.0
+RESOLUTION = 100.0
+
+# ---- Space Weather ---- #
+SPACE_WEATHER = "auto"  # "auto" or "assumed"
+F107 = 150.0
+F107A = 150.0
+AP = 4.0
 HISTORICAL_DATA_DELAY = timedelta(days=45)
-
-
-def gravity_wgs84(latitude_deg, height_wgs84_m):
-    """Approximate WGS84 normal gravity at geodetic height (positive down)."""
-    latitude = np.deg2rad(float(latitude_deg))
-    height = np.asarray(height_wgs84_m, dtype=float)
-
-    a = 6378137.0                 # WGS84 semi-major axis [m]
-    f = 1.0 / 298.257223563      # WGS84 flattening
-    e2 = f * (2.0 - f)
-    m = 0.00344978650684         # WGS84 rotational gravity parameter
-    sin2 = np.sin(latitude) ** 2
-
-    # Somigliana formula on the reference ellipsoid.
-    g0 = 9.7803253359 * (1.0 + 0.00193185265241 * sin2) / np.sqrt(1.0 - e2 * sin2)
-
-    # Second-order WGS84 normal-gravity continuation above the ellipsoid.
-    # Appropriate as an initial scalar gravity model; a future 6-DOF inertial
-    # solver should use a vector gravitational model instead.
-    return g0 * (
-        1.0 - 2.0 * (1.0 + f + m - 2.0 * f * sin2) * height / a
-        + 3.0 * (height / a) ** 2
-    )
 
 
 def generate():
@@ -70,22 +46,21 @@ def generate():
     # pymsis interprets naive datetime values as UTC.
     msis_time = utc_time.replace(tzinfo=None)
 
-    max_altitude = float(CONFIG.ATMOSPHERE_MAX_ALTITUDE)
-    resolution = float(CONFIG.ATMOSPHERE_RESOLUTION)
-    if not np.isfinite([max_altitude, resolution]).all() or max_altitude <= 0 or resolution <= 0:
-        raise ValueError("Atmosphere maximum altitude and resolution must be positive and finite.")
-    altitude = np.arange(0.0, max_altitude, resolution)
-    altitude = np.append(altitude, max_altitude)
-    altitude = np.unique(altitude)
+    root = Path(__file__).resolve().parent
+    pad_height = read_pad_height(
+        root / CONFIG.TERRAIN_MAP, CONFIG.TERRAIN_GROUP, CONFIG.LATITUDE, CONFIG.LONGITUDE,
+    )
+    if (not np.isfinite([MIN_ALTITUDE, MAX_ALTITUDE, RESOLUTION]).all()
+            or RESOLUTION <= 0.0 or MAX_ALTITUDE <= MIN_ALTITUDE
+            or not MIN_ALTITUDE <= pad_height <= MAX_ALTITUDE):
+        raise ValueError("Invalid atmosphere altitude range or resolution; range must include the pad.")
 
-    # Axis is metres above the launch pad. Convert only when evaluating the
-    # physical models. CONFIG.ELEVATION is provisionally treated as WGS84 height.
-    height_wgs84 = float(CONFIG.ELEVATION) + altitude
-    if not np.isfinite(height_wgs84).all() or np.any(height_wgs84 < 0.0):
-        raise ValueError("Invalid geodetic heights for NRLMSIS.")
-    gravity = gravity_wgs84(CONFIG.LATITUDE, height_wgs84)
+    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, RESOLUTION), MAX_ALTITUDE))
 
-    if utc_time < datetime.now(timezone.utc) - HISTORICAL_DATA_DELAY:
+    if SPACE_WEATHER not in ("auto", "assumed"):
+        raise ValueError('SPACE_WEATHER must be "auto" or "assumed".')
+
+    if SPACE_WEATHER == "auto" and utc_time < datetime.now(timezone.utc) - HISTORICAL_DATA_DELAY:
         # Retrieve observed historical F10.7/Ap. Capturing the values in the
         # map metadata makes the result reproducible after the download cache changes.
         try:
@@ -93,15 +68,15 @@ def generate():
         except Exception as error:
             raise RuntimeError(
                 "Historical solar indices were unavailable. Check your internet "
-                "connection and pymsis cache, or use an explicit assumed scenario."
+                "connection and pymsis cache, or set SPACE_WEATHER to assumed."
             ) from error
         solar_source = "historical observations"
     else:
         # Future (and recent) launches cannot have a complete observed
         # centered 81-day solar-flux average; use the configured scenario.
-        f107 = np.array([float(CONFIG.F107)])
-        f107a = np.array([float(CONFIG.F107A)])
-        ap = np.full((1, 7), float(CONFIG.AP))
+        f107 = np.array([float(F107)])
+        f107a = np.array([float(F107A)])
+        ap = np.full((1, 7), float(AP))
         solar_source = "configured assumptions"
 
     f107 = np.asarray(f107, dtype=float).reshape(1)
@@ -120,7 +95,7 @@ def generate():
         dates=[msis_time],
         lons=[float(CONFIG.LONGITUDE)],
         lats=[float(CONFIG.LATITUDE)],
-        alts=height_wgs84 / 1000.0,
+        alts=altitude / 1000.0,
         f107s=f107,
         f107as=f107a,
         aps=ap,
@@ -150,44 +125,21 @@ def generate():
             or np.any(temperature <= 0) or np.any(pressure <= 0)):
         raise ValueError("NRLMSIS produced nonpositive or nonfinite atmosphere properties.")
 
-    # Respect the existing SixDOF/Maps/... config path regardless of whether
-    # this file is launched from its own folder or from the parent directory.
-    root = Path(__file__).resolve().parent
-    filename = Path(CONFIG.ATMOSPHERE_MAP)
-    if not filename.is_absolute():
-        filename = (root.parent if filename.parts[0] == root.name else root) / filename
-    filename.parent.mkdir(parents=True, exist_ok=True)
-
-    def atmosphere_properties(altitude):
-        i = int(np.searchsorted(altitudes, altitude))
-        if i >= len(altitudes) or not np.isclose(altitudes[i], altitude, rtol=1e-12, atol=1e-9):
-            raise ValueError(f"Unexpected map altitude: {altitude}")
-        return {
-            "pressure": float(pressure[i]),
-            "temperature": float(temperature[i]),
-            "density": float(density[i]),
-            "gravity": float(gravity[i]),
-        }
-
-    altitudes = altitude
-    fplt.generate_map(
+    filename = root / CONFIG.ATMOSPHERE_MAP
+    write_map(
         filename,
-        group=CONFIG.ATMOSPHERE_GROUP,
-        axes=[fplt.Axis.values("altitude", values=altitudes, units="m")],
-        outputs=["pressure", "temperature", "density", "gravity"],
-        evaluate=atmosphere_properties,
+        CONFIG.ATMOSPHERE_GROUP,
+        axes=[("altitude", altitude, "m")],
+        outputs={"pressure": pressure, "temperature": temperature, "density": density},
         metadata={
             "model": "NRLMSIS 2.1",
             "pymsis_version": getattr(pymsis, "__version__", "unknown"),
             "launch_utc": utc_time.isoformat(),
             "latitude_geodetic_deg": float(CONFIG.LATITUDE),
             "longitude_geodetic_deg": float(CONFIG.LONGITUDE),
-            "altitude_reference": "metres above launch pad (launch-relative)",
-            "model_height_reference": "WGS84 geodetic ellipsoidal height, metres",
-            "launch_height_wgs84_m": float(CONFIG.ELEVATION),
-            "launch_height_assumption": "CONFIG.ELEVATION treated as WGS84 ellipsoidal height; geoid correction not yet applied",
-            "gravity_model": "WGS84 Somigliana normal gravity with second-order altitude correction",
-            "gravity_units": "m/s^2 (downward magnitude)",
+            "altitude_reference": "WGS84 ellipsoid",
+            "launch_height_wgs84_m": pad_height,
+            "resolution_m": RESOLUTION,
             "solar_source": solar_source,
             "f107_previous_day": f107.tolist(),
             "f107a_centered_81_day": f107a.tolist(),
@@ -196,8 +148,6 @@ def generate():
             "temperature_units": "K",
             "density_units": "kg/m^3",
         },
-        overwrite=True,
-        raise_errors=True,
     )
     print(f"Wrote {filename}")
     return filename
