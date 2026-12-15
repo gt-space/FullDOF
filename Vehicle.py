@@ -166,12 +166,12 @@ INERTIA_ABOUT_DRY_CG = State()
 INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
-# TODO(saaketh, 2027-01-10): Revisit liquid settling direction.
+# FIXME(saaketh, 2027-01-10): Revisit liquid settling direction.
 LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.LIQUID_SETTLING_DIRECTION_BODY])
 
 # ---- Liquid Surface Offsets [m] ---- #
-OX_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit surface offset.
-FUEL_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit surface offset.
+OX_TANK_SURFACE_OFFSET = State() # FIXME(saaketh): Revisit surface offset.
+FUEL_TANK_SURFACE_OFFSET = State() # FIXME(saaketh): Revisit surface offset.
 
 
 # ============================================================================

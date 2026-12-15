@@ -5,3 +5,14 @@ fullflow>=5.0.0
 fullplot>=2.0.1
 numpy
 scipy
+
+
+# TODO(saaketh, 2027-01-13, !low): Move to a separate txt
+# For maps only 
+h5py
+pymsis>=0.13.0
+thermoprop>=2.1.2
+PyYAML
+rasterio
+pyproj>=3.5
+tzdata; sys_platform == "win32"
