@@ -24,6 +24,7 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.merge import merge
 from pyproj import CRS, Transformer
+from pyproj.exceptions import ProjError
 from scipy.interpolate import interpn
 from pyproj.datadir import get_user_data_dir
 
@@ -198,6 +199,23 @@ def block_average(heights, latitude, longitude):
 
 
 # ---- Geoid ---- #
+def geoid_transformer(path):
+    # PROJ pipeline uses the selected grid directly, without implicit network access.
+    return Transformer.from_pipeline(
+        '+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad '
+        f'+step +proj=vgridshift +grids="{path.as_posix()}" +multiplier=1 '
+        '+step +proj=unitconvert +xy_in=rad +xy_out=deg'
+    )
+
+
+
+def validate_geoid_grid(path):
+    transformer = geoid_transformer(path)
+    _, _, height = transformer.transform(float(CONFIG.LONGITUDE), float(CONFIG.LATITUDE), 0.0, errcheck=True)
+    if not math.isfinite(height) or abs(height) > 200.0:
+        raise ValueError(f"Invalid EGM2008 undulation at map center: {height}")
+
+
 def ensure_geoid_grid():
     if GEOID_FILE is not None:
         path = Path(GEOID_FILE).resolve()
@@ -214,24 +232,30 @@ def ensure_geoid_grid():
     for attempt in range(3):
         partial = None
         try:
-            with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as file:
+            with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tif", delete=False) as file:
                 partial = Path(file.name)
                 with urllib.request.urlopen(GEOID_URL, context=context, timeout=60) as response:
                     shutil.copyfileobj(response, file)
-            with rasterio.open(partial) as dataset:
-                if dataset.count != 1 or dataset.crs != rasterio.crs.CRS.from_epsg(4326):
-                    raise ValueError("Invalid EGM2008 grid")
-                if dataset.width < 2 or dataset.height < 2:
-                    raise ValueError("Invalid EGM2008 grid dimensions")
-            os.replace(partial, path)
-            return path
-        except (OSError, ValueError, rasterio.errors.RasterioError) as error:
+                    size = response.headers.get("Content-Length")
+                    if size is not None and file.tell() != int(size):
+                        raise OSError("Incomplete EGM2008 download")
+        except (OSError, ValueError) as error:
+            if partial is not None:
+                partial.unlink(missing_ok=True)
             if attempt == 2:
                 raise RuntimeError(
                     f"Cannot download {GEOID_URL}. Check HTTPS/proxy settings, "
                     "CA_BUNDLE, or provide GEOID_FILE."
                 ) from error
             time.sleep(2 ** attempt)
+            continue
+
+        try:
+            validate_geoid_grid(partial)
+            os.replace(partial, path)
+            return path
+        except (ValueError, OSError, ProjError) as error:
+            raise RuntimeError(f"Downloaded EGM2008 grid could not be used by PROJ: {error}") from error
         finally:
             if partial is not None:
                 partial.unlink(missing_ok=True)
@@ -241,12 +265,7 @@ def geoid_height(latitude, longitude):
     """EGM2008 geoid height N [m] above the WGS84 ellipsoid on a latitude x longitude grid.
     Ellipsoidal height = height above sea level + N."""
     path = ensure_geoid_grid()
-    # PROJ pipeline uses the selected grid directly, without implicit network access.
-    transformer = Transformer.from_pipeline(
-        '+proj=pipeline +step +proj=unitconvert +xy_in=deg +xy_out=rad '
-        f'+step +proj=vgridshift +grids="{path.as_posix()}" +multiplier=1 '
-        '+step +proj=unitconvert +xy_in=rad +xy_out=deg'
-    )
+    transformer = geoid_transformer(path)
 
     lon, lat = np.meshgrid(longitude, latitude)
     _, _, N = transformer.transform(lon, lat, np.zeros_like(lon), errcheck=True)
