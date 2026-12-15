@@ -31,6 +31,9 @@ test.py
 !**/[Mm]aps/**
 !**/[Rr]esources/**
 
+# ---- Large Source Decks ---- #
+dragmodel*.h5
+
 
 # ---- VS Code ---- #
 /.vscode/*
