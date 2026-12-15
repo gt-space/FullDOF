@@ -49,7 +49,3 @@ FullPlot can read stored geometry arrays, and NumPy can calculate derived measur
 - Validate physical-property records against their documented definitions.
 - Test representative general-purpose geometries, including asymmetric shapes.
 - Confirm HDF5 read compatibility, compression and generated file size.
-
-## Scope
-
-This roadmap describes the geometry data contract and general validation. It does not specify flight dynamics, aerodynamic-control implementation or vehicle-specific geometry generation.
