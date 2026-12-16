@@ -47,6 +47,11 @@ class Freestream(Component):
         self.total_angle_of_attack.value = np.arctan2(across, along)
 
 
+
+
+
+
+
 class StationAirflow(Component):
     """Airflow across the body at each station, and its angle from the body axis.
 

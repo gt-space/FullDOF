@@ -140,6 +140,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `Vehicle` | Network | FullFlow simulation network. |
 | `LAYOUT_MAP`, `AERODYNAMICS_MAP`, `ENGINE_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, aerodynamic, engine and terrain data. |
 | `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
+| `BODY_AXIS` | array (3,) | Body-frame unit vector toward the nose, read from the layout map. |
 | `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
 
 ## Components and functions

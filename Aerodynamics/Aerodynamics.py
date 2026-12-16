@@ -10,6 +10,7 @@ import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
     LAYOUT_MAP,
+    BODY_AXIS,
     AERODYNAMICS_MAP,
     ANGULAR_VELOCITY,
     CG_WET_BODY,
@@ -35,7 +36,6 @@ from .AxialForce import AxialForce
 
 
 # ---- Constants ---- #
-BODY_AXIS = LAYOUT_MAP.read("geometry/features/airframe/axis_body")     # unit vector toward the nose
 REFERENCE_AREA = AERODYNAMICS_MAP.read("reference/area")
 REFERENCE_DIAMETER = AERODYNAMICS_MAP.read("reference/diameter")
 MAXIMUM_ANGLE = AERODYNAMICS_MAP.read("reference/maximum_angle_of_attack")

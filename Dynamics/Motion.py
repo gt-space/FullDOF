@@ -8,6 +8,7 @@ import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
     LAYOUT_MAP,
+    BODY_AXIS,
     POSITION,
     VELOCITY,
     VELOCITY_BODY,
@@ -64,7 +65,7 @@ if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
 QUATERNION.value = quaternion_from_rail(
     CONFIG.RAIL_INCLINATION,
     CONFIG.RAIL_HEADING,
-    body_axis=LAYOUT_MAP.read("geometry/features/airframe/axis_body"),
+    body_axis=BODY_AXIS,
 )
 
 ROTATION_BODY_TO_LAUNCH <<= lambda: (
