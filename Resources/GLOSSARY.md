@@ -151,7 +151,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
 | Environment/Earth.py | PAD_HEIGHT, PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry, using the interpolated terrain height at the configured launch location; not states or independently tracked. |
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
-| Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
+| Vehicle.py | EARTH_RATE_LAUNCH | Shared constant StateArray [rad/s], set by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and the initial quaternion that points the layout's body axis up the rail. |

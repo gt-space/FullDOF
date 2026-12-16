@@ -7,7 +7,6 @@ from scipy.constants import (
     degree,
 )
 
-import numpy as np
 import fullplot as fplt
 from fullflow import (
     Network,
@@ -58,7 +57,7 @@ TERRAIN_MAP = fplt.open(CONFIG.TERRAIN_MAP)
 # ============================================================================
 
 # ---- Earth Rotation [rad/s] ---- #
-EARTH_RATE_LAUNCH = np.zeros(3)
+EARTH_RATE_LAUNCH = StateArray.full((3,), 0.0)
 
 # ---- Inertial Frame: Position [m] ---- #
 POSITION = StateArray([State(v) for v in CONFIG.POSITION])
