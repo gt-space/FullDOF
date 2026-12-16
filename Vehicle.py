@@ -38,8 +38,8 @@ FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/t
 
 
 
-# ---- Fluid Map ---- #
-FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
+# ---- Engine Map ---- #
+ENGINE_MAP = fplt.open(CONFIG.ENGINE_MAP)
 
 
 
@@ -269,7 +269,12 @@ CHAMBER_TEMPERATURE = State()
 NOZZLE_MASS_FLOW = State()
 OX_INJECTOR_MASS_FLOW = State()
 FUEL_INJECTOR_MASS_FLOW = State()
+
+# ---- Engine Performance (delivered, including efficiencies) ---- #
 THRUST = State()
+THRUST_COEFFICIENT = State()
+CHARACTERISTIC_VELOCITY = State()
+SPECIFIC_IMPULSE = State()
 
 
 # ============================================================================
@@ -369,4 +374,9 @@ Vehicle.track("Chamber Pressure [psia]", CHAMBER_PRESSURE / psi)
 Vehicle.track("Chamber Temperature [K]", CHAMBER_TEMPERATURE)
 Vehicle.track("Mixture Ratio", MIXTURE_RATIO)
 Vehicle.track("Nozzle Mass Flow [kg/s]", NOZZLE_MASS_FLOW)
+
+# ---- Engine Performance Tracks ---- #
 Vehicle.track("Thrust [lbf]", THRUST / lbf)
+Vehicle.track("Thrust Coefficient", THRUST_COEFFICIENT)
+Vehicle.track("Characteristic Velocity [m/s]", CHARACTERISTIC_VELOCITY)
+Vehicle.track("Specific Impulse [s]", SPECIFIC_IMPULSE)

@@ -1,6 +1,12 @@
+import subprocess
+import sys
+from pathlib import Path
+
+
 # ---- Maps to Generate ---- #
 LAYOUT = False
 FLUIDS = False
+ENGINE = False
 TERRAIN = False
 ATMOSPHERE = False
 
@@ -13,6 +19,15 @@ def generate():
     if FLUIDS:
         from .FluidsMapGenerator import generate as generate_fluids
         generate_fluids()
+
+    if ENGINE:
+        # Run as its own process: its parallel workers re-import the main script, and
+        # Flight.py would build the whole vehicle in each one.
+        subprocess.run(
+            [sys.executable, "-m", "Generators.EngineMapGenerator"],
+            cwd=Path(__file__).resolve().parents[1],
+            check=True,
+        )
 
     if TERRAIN:
         from .TerrainMapGenerator import generate as generate_terrain

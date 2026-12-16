@@ -120,6 +120,9 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `OX_INJECTOR_MASS_FLOW` | State | Oxidizer injector mass flow [kg/s]. | Ox Injector Mass Flow [kg/s] |
 | `FUEL_INJECTOR_MASS_FLOW` | State | Fuel injector mass flow [kg/s]. | Fuel Injector Mass Flow [kg/s] |
 | `THRUST` | State | Thrust magnitude [N]. | Thrust [lbf] |
+| `THRUST_COEFFICIENT` | State | Delivered thrust coefficient at ambient pressure, including `ETA_CF`. | Thrust Coefficient |
+| `CHARACTERISTIC_VELOCITY` | State | Delivered characteristic velocity [m/s]: engine map value times `ETA_CSTAR`. | Characteristic Velocity [m/s] |
+| `SPECIFIC_IMPULSE` | State | Delivered specific impulse [s]: thrust over nozzle mass flow and standard gravity. | Specific Impulse [s] |
 | `OX_ULLAGE_VOLUME` | Expression | Oxidizer ullage volume, container capacity minus liquid volume [m³]. | — |
 | `FUEL_ULLAGE_VOLUME` | Expression | Fuel ullage volume, container capacity minus liquid volume [m³]. | — |
 | `COMBUSTION_STATE` | Expression | Product of main valve states; combustion enable expression. | Shutdown Sequence |
@@ -129,7 +132,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Symbol | Type | Description |
 |---|---|---|
 | `Vehicle` | Network | FullFlow simulation network. |
-| `LAYOUT_MAP`, `FLUIDS_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, fluid-property and terrain data. |
+| `LAYOUT_MAP`, `ENGINE_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, engine and terrain data. |
 | `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
 | `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
 
@@ -161,7 +164,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Fluids/Tanks.py | OxUllage, FuelUllage, OxTankLiquid, FuelTankLiquid | Gas and liquid volume components. |
 | Fluids/Tanks.py | OxUllageBalance, FuelUllageBalance, OxRelief, FuelRelief, OxSystem, FuelSystem | Tank balances, relief and feed components. |
 | Fluids/Tanks.py | PressureRelief | Relief threshold function. |
-| Fluids/Engine.py | ManifoldOx, ManifoldFuel, ChamberGas | Interpolated fluid/combustion properties. |
+| Fluids/Engine.py | ManifoldOx, ManifoldFuel, EngineProperties | Interpolated injector fluid properties, and chamber gas properties with ideal nozzle performance. |
 | Fluids/Engine.py | OxInjector, FuelInjector, OxManifold, FuelManifold, Chamber, Nozzle | Injector, balance and nozzle components. |
 | Controls/BangBang.py | BangBang, OxBangBang, FuelBangBang | Pressure-based bang-bang command and sequences. |
 | Controls/SwitchValves.py | SwitchValves, OxSwitchCondition, FuelSwitchCondition | Pressure-dependent switching functions and sequences. |
@@ -177,12 +180,14 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | CONFIGURATION/ENVIRONMENT.py | Launch location, date/time and rail geometry. |
 | CONFIGURATION/DYNAMICS.py | Earth rotation switch, initial position, momenta, nozzle direction, settling direction and support. |
 | CONFIGURATION/FLUIDS.py | Fluid identities, initial thermodynamic conditions and fluid-system inputs. |
+| CONFIGURATION/ENGINE.py | Injector, chamber and nozzle inputs, nozzle chemistry model (`NFZ`) and efficiencies. |
 | CONFIGURATION/CONTROLS.py | Control settings. |
 | CONFIGURATION/SIMULATION.py | Time integration and output settings. |
 | CONFIGURATION/MAPS.py | Map paths and group names. |
 | Generators/Generate.py | Boolean selection and ordered generation of maps. |
 | Generators/LayoutMapGenerator.py | Vehicle-specific layout and container geometry map; shared output schema. |
-| Generators/FluidsMapGenerator.py | Fluid and combustion property maps. |
+| Generators/FluidsMapGenerator.py | Pressurant, oxidizer and fuel property maps. |
+| Generators/EngineMapGenerator.py | Chamber gas properties and ideal nozzle performance, indexed by chamber pressure, mixture ratio, expansion ratio and nfz. |
 | Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain grid. |
 | Generators/AtmosphereMapGenerator.py | Fixed-time atmosphere property grid indexed by altitude, latitude and longitude. |
 | Generators/MapData.py | Temporary HDF5 rectangular-grid writer used only by generators. |

@@ -10,10 +10,17 @@ FUEL_TANK_GROUP         = "fuel_tank"
 # ---- Fluids Map ---- #
 FLUIDS_MAP              = "Maps/FLUIDS_MAP.h5"
 
-COMBUSTION_GROUP        = "chamber"
 OXIDIZER_GROUP          = "oxygen"
 FUEL_GROUP              = "fuel"
 PRESSURANT_GROUP        = "pressurant"
+
+
+
+
+# ---- Engine Map ---- #
+ENGINE_MAP              = "Maps/ENGINE_MAP.h5"
+
+ENGINE_GROUP            = "engine"
 
 
 
