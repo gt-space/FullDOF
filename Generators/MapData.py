@@ -26,14 +26,16 @@ def write_map(filename, group, axes, outputs, metadata):
         if filename.is_file():
             with h5py.File(filename, "r") as existing:
                 for key, value in existing.attrs.items():
-                    file.attrs[key] = value
+                    if key not in ("schema_version", "fullplot_schema_version"):
+                        file.attrs[key] = value
                 for name in existing:
                     if name != group:
                         existing.copy(existing[name], file, name=name)
+                        if isinstance(file[name], h5py.Group) and file[name].attrs.get("map_format") == "rectangular-grid-map-v1":
+                            file[name].attrs["map_format"] = "rectangular-grid-map"
 
         file.attrs["fullplot_format"] = "fullplot-hdf5"
-        file.attrs["fullplot_schema_version"] = 1
-        file.attrs["map_schema"] = "rectangular-grid-map-v1"
+        file.attrs["map_schema"] = "rectangular-grid-map"
         if "created_utc" not in file.attrs:
             file.attrs["created_utc"] = now
         file.attrs["updated_utc"] = now
@@ -41,7 +43,7 @@ def write_map(filename, group, axes, outputs, metadata):
         map_group = file.create_group(group)
         map_group.attrs["kind"] = "map"
         map_group.attrs["name"] = group
-        map_group.attrs["map_format"] = "rectangular-grid-map-v1"
+        map_group.attrs["map_format"] = "rectangular-grid-map"
         map_group.attrs["created_utc"] = now
         map_group.attrs["axis_order"] = json.dumps([axis[0] for axis in axes])
         map_group.attrs["output_names"] = json.dumps(list(outputs))

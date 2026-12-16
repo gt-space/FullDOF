@@ -1,4 +1,4 @@
-# Layout map, schema version 3
+# Layout map
 
 `python -m Generators.LayoutMapGenerator` writes `Maps/LAYOUT_MAP.h5`. The same HDF5 contract applies to analytical and future CAD generators. Consumers read SI quantities in a right-handed Cartesian body frame with the origin at the dry center of gravity. Elytra uses +Z toward the nose. All moments use the fixed body origin and body axes.
 
@@ -6,7 +6,6 @@
 
 | Dataset | Shape | Meaning |
 | --- | --- | --- |
-| `schema_version` | scalar integer | Format version, also mirrored in a root attribute |
 | `vehicle/dry_mass` | scalar | Total dry mass in kg |
 | `vehicle/dry_inertia` | (3, 3) | Dry inertia tensor in kg·m² |
 | `geometry/vertices` | (N, 3) | Body-frame surface vertices in metres |
@@ -45,9 +44,9 @@ The optional features preserve the nose profile and length, boattail length and 
 
 The current source supplies no complete installed canard surface and hinge geometry. The generated map therefore omits those surfaces and joints. A source with verified joints can supply named `geometry_group`, `position_body` and `axis_body` records. The independently established dry inertia remains authoritative. Spatial dry-mass cells are absent because the current source supplies only axial mass moments.
 
-## Measuring a version 3 map
+## Measuring the layout map
 
-Version 2 stored `vehicle/length` and `vehicle/body_diameter`. Version 3 readers can measure Elytra's modelled length and cylindrical-body diameter with FullPlot and NumPy.
+Readers can measure Elytra's modelled length and cylindrical-body diameter with FullPlot and NumPy.
 
 ```python
 import fullplot as fplt
@@ -63,4 +62,4 @@ length_m = np.ptp(vertices[:, 2])
 diameter_m = 2 * np.linalg.norm(body[:, :2], axis=1).max()
 ```
 
-For a general mesh, the extent along a unit vector `u` is `np.ptp(vertices @ u)`. The diameter calculation above assumes a circular body centered on the Z axis. Each geometry source defines the relevant group and measurement convention. Version 2 and version 3 use the same fluid-container paths and cell conventions, and the fluid reader accepts both.
+For a general mesh, the extent along a unit vector `u` is `np.ptp(vertices @ u)`. The diameter calculation above assumes a circular body centered on the Z axis. Each geometry source defines the relevant group and measurement convention. Readers validate the datasets they consume rather than requiring a map version.

@@ -699,7 +699,6 @@ def write_map(
 
     with h5py.File(output, "w") as file:
 
-        file.attrs["schema_version"] = 3
         file.attrs["reference_frame"] = "body"
         file.attrs["reference_origin"] = "dry_center_of_gravity"
         file.attrs["axis_convention"] = "+Z toward nose, right-handed XYZ"
@@ -707,8 +706,6 @@ def write_map(
         file.attrs["dry_inertia_reference"] = "dry CG, body axes"
         file.attrs["source_config"] = source.name
         file.attrs["fill_model"] = "3D cell moments; runtime-selected settling direction"
-
-        file.create_dataset("schema_version", data=file.attrs["schema_version"])
 
         # ---- Vehicle ---- #
         vehicle = file.create_group("vehicle")
