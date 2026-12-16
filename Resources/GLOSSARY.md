@@ -160,8 +160,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions, including Coriolis; support gating is applied to the net loads. |
 | Aerodynamics/Freestream.py | Freestream | Computes flow angles and Mach number from body-relative airflow and speed of sound. |
-| Aerodynamics/StationAirflow.py | StationAirflow / AirframeAirflow | Finds the airflow across the body and the angle of attack at each station, including the effect of body rotation. |
-| Aerodynamics/MachTable.py | MachTable / NormalSlope, AxialCoefficient | Interpolates each station's coefficient at the current Mach number. |
+| Aerodynamics/Freestream.py | StationAirflow / AirframeAirflow | Finds the airflow across the body and the angle of attack at each station, including the effect of body rotation. |
+| Aerodynamics/Aerodynamics.py | MachTable / NormalSlope, AxialCoefficient | Interpolates each station's coefficient at the current Mach number. |
 | Aerodynamics/NormalForce.py | NormalForce / AirframeNormalForce | Computes the sideways force at each station. |
 | Aerodynamics/AxialForce.py | AxialForce / AirframeAxialForce | Computes the drag at each station. |
 | Aerodynamics/Aerodynamics.py | STATIONS_BODY | Constant position of each airframe station relative to dry CG [m], shape (stations, 3). |
