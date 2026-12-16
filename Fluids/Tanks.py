@@ -118,30 +118,21 @@ FuelReliefCondition = Sequence(
 
 
 # ---- Pressurant Collapse ---- #
-# Heat lost from the ullage to the propellant and walls, sized so the tank needs CF times the
-# pressurant an adiabatic ullage at its current state would need (real gas):
-#     Q = -(1 - 1/CF) * mdot * [(h_in - h) + cp / beta]
-# h, cp, beta are ullage gas properties; reduces to -(1 - 1/CF) mdot cp T_in for an ideal gas.
-# CF = 1 turns it off.
 if CONFIG.OX_COLLAPSE_FACTOR < 1.0 or CONFIG.FUEL_COLLAPSE_FACTOR < 1.0:
     raise ValueError("Collapse factors must be >= 1")
 
 OX_COLLAPSE_HEAT_RATE = State()
 OX_COLLAPSE_HEAT_RATE <<= (
     -(1.0 - 1.0 / CONFIG.OX_COLLAPSE_FACTOR) * OX_PRESSURANT_FLOW
-    * (
-        OX_PRESSURANT_TOTAL_ENTHALPY - OxUllageGas.enthalpy
-        + OxUllageGas.specific_heat_cp / OxUllageGas.thermal_expansion_coefficient
-    )
+    * (OX_PRESSURANT_TOTAL_ENTHALPY - OxUllageGas.enthalpy
+        + OxUllageGas.specific_heat_cp / OxUllageGas.thermal_expansion_coefficient)
 )
 
 FUEL_COLLAPSE_HEAT_RATE = State()
 FUEL_COLLAPSE_HEAT_RATE <<= (
     -(1.0 - 1.0 / CONFIG.FUEL_COLLAPSE_FACTOR) * FUEL_PRESSURANT_FLOW
-    * (
-        FUEL_PRESSURANT_TOTAL_ENTHALPY - FuelUllageGas.enthalpy
-        + FuelUllageGas.specific_heat_cp / FuelUllageGas.thermal_expansion_coefficient
-    )
+    * (FUEL_PRESSURANT_TOTAL_ENTHALPY - FuelUllageGas.enthalpy
+        + FuelUllageGas.specific_heat_cp / FuelUllageGas.thermal_expansion_coefficient)
 )
 
 
