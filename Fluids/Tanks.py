@@ -278,7 +278,7 @@ FuelRelief = CompressibleOrifice(
 FuelSystem = DischargeCoefficient(
     "Fuel System CdA",
     Vehicle,
-    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE, # + FUEL_HEAD_PRESSURE,
+    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE + FUEL_HEAD_PRESSURE,
     downstream_pressure=FUEL_INJECTOR_MANIFOLD_PRESSURE,
     density=TankFuel.density,
     discharge_coefficient=FMV_STATE,
@@ -289,7 +289,7 @@ FuelSystem = DischargeCoefficient(
 OxSystem = DischargeCoefficient(
     "Ox System CdA",
     Vehicle,
-    upstream_pressure=OX_TANK_LIQUID_PRESSURE, # + OX_HEAD_PRESSURE,
+    upstream_pressure=OX_TANK_LIQUID_PRESSURE + OX_HEAD_PRESSURE,
     downstream_pressure=OX_INJECTOR_MANIFOLD_PRESSURE,
     density=TankOx.density,
     discharge_coefficient=OMV_STATE,
