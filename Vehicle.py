@@ -275,6 +275,7 @@ THRUST = State()
 THRUST_COEFFICIENT = State()
 CHARACTERISTIC_VELOCITY = State()
 SPECIFIC_IMPULSE = State()
+TOTAL_IMPULSE = State(0.0)
 
 
 # ============================================================================
@@ -380,3 +381,4 @@ Vehicle.track("Thrust [lbf]", THRUST / lbf)
 Vehicle.track("Thrust Coefficient", THRUST_COEFFICIENT)
 Vehicle.track("Characteristic Velocity [m/s]", CHARACTERISTIC_VELOCITY)
 Vehicle.track("Specific Impulse [s]", SPECIFIC_IMPULSE)
+Vehicle.track("Total Impulse [lbf*s]", TOTAL_IMPULSE / lbf)

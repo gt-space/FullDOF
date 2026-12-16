@@ -1,9 +1,11 @@
 from scipy.constants import g
 from fullflow import (
     Balance,
+    Component,
     DischargeCoefficient,
     IsentropicNozzle,
     Map,
+    Network,
     State,
 )
 
@@ -31,12 +33,8 @@ from Vehicle import (
     THRUST_COEFFICIENT,
     CHARACTERISTIC_VELOCITY,
     SPECIFIC_IMPULSE,
+    TOTAL_IMPULSE,
 )
-
-
-if CONFIG.NFZ not in (0, 1, 2):
-    raise ValueError("NFZ must be 0 (equilibrium), 1 (frozen from the chamber) or 2 (frozen from the throat)")
-
 
 # ---- Property Maps ---- #
 ManifoldOx = Map.from_hdf5(
@@ -174,3 +172,29 @@ CHARACTERISTIC_VELOCITY <<= COMBUSTION_STATE * CONFIG.ETA_CSTAR * EngineProperti
 THRUST <<= THRUST_COEFFICIENT * CHAMBER_PRESSURE * CONFIG.THROAT_AREA
 
 SPECIFIC_IMPULSE <<= THRUST / (State.maximum(NOZZLE_MASS_FLOW, 1.0e-9) * g)
+
+
+# ---- Total Impulse ---- #
+class TotalImpulse(Component):
+    """Integrates thrust over time."""
+
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        thrust: State,
+        total_impulse: State,
+    ):
+        self.setup()
+
+    @property
+    def dynamics(self):
+        return [(self.total_impulse, self.thrust)]
+
+
+EngineImpulse = TotalImpulse(
+    "Engine Total Impulse",
+    Vehicle,
+    thrust=THRUST,
+    total_impulse=TOTAL_IMPULSE,
+)

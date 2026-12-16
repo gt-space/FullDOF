@@ -123,6 +123,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `THRUST_COEFFICIENT` | State | Delivered thrust coefficient at ambient pressure, including `ETA_CF`. | Thrust Coefficient |
 | `CHARACTERISTIC_VELOCITY` | State | Delivered characteristic velocity [m/s]: engine map value times `ETA_CSTAR`. | Characteristic Velocity [m/s] |
 | `SPECIFIC_IMPULSE` | State | Delivered specific impulse [s]: thrust over nozzle mass flow and standard gravity. | Specific Impulse [s] |
+| `TOTAL_IMPULSE` | State | Delivered total impulse [N·s]: thrust integrated over time. | Total Impulse [lbf*s] |
 | `OX_ULLAGE_VOLUME` | Expression | Oxidizer ullage volume, container capacity minus liquid volume [m³]. | — |
 | `FUEL_ULLAGE_VOLUME` | Expression | Fuel ullage volume, container capacity minus liquid volume [m³]. | — |
 | `COMBUSTION_STATE` | Expression | Product of main valve states; combustion enable expression. | Shutdown Sequence |
@@ -166,6 +167,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Fluids/Tanks.py | PressureRelief | Relief threshold function. |
 | Fluids/Engine.py | ManifoldOx, ManifoldFuel, EngineProperties | Interpolated injector fluid properties, and chamber gas properties with ideal nozzle performance. |
 | Fluids/Engine.py | OxInjector, FuelInjector, OxManifold, FuelManifold, Chamber, Nozzle | Injector, balance and nozzle components. |
+| Fluids/Engine.py | TotalImpulse / EngineImpulse | Integrates thrust over time. |
 | Controls/BangBang.py | BangBang, OxBangBang, FuelBangBang | Pressure-based bang-bang command and sequences. |
 | Controls/SwitchValves.py | SwitchValves, OxSwitchCondition, FuelSwitchCondition | Pressure-dependent switching functions and sequences. |
 | Sequences/MainValves.py | LowPropellant, LowPropellantEvent, MainValveSequence | Propellant reserve detection and main valve/support sequencing. |
