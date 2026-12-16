@@ -15,7 +15,7 @@ Goal: provide vehicle-independent aerodynamic components using compact, vehicle-
 
 ### 1. Layout map
 
-See [Layout Roadmap](LAYOUT_ROADMAP.md) for the proposed source-independent geometry schema, spatial data conventions and validation requirements.
+The layout generator writes schema version 3 with a body-frame triangle mesh, named face groups and source measurements. Downstream generators should check which surface groups and features are present. The current analytical map omits installed canard geometry. See the [layout map contract](LAYOUT_ROADMAP.md).
 
 ### 2. Aerodynamics map
 
