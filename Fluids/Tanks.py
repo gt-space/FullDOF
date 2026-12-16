@@ -12,6 +12,7 @@ from fullflow import (
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    LAYOUT_MAP,
     OX_TANK_ULLAGE_MASS,
     FUEL_TANK_ULLAGE_MASS,
     OX_TANK_LIQUID_MASS,
@@ -208,11 +209,10 @@ EFFECTIVE_ACCELERATION <<= ACCELERATION - GRAVITY
 
 
 
-# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
 OxHeadPressure = HeadPressure(
     "Ox Head Pressure",
     Vehicle,
-    position_body=CONFIG.OX_TANK_OUTLET_POSITION_BODY,
+    position_body=LAYOUT_MAP.read(f"ports/{CONFIG.OX_TANK_GROUP}_outlet/position_body"),
     density=OX_TANK_LIQUID_DENSITY,
     settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
     effective_acceleration=EFFECTIVE_ACCELERATION,
@@ -220,11 +220,10 @@ OxHeadPressure = HeadPressure(
     delta_pressure=OX_HEAD_PRESSURE,
 )
 
-# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
 FuelHeadPressure = HeadPressure(
     "Fuel Head Pressure",
     Vehicle,
-    position_body=CONFIG.FUEL_TANK_OUTLET_POSITION_BODY,
+    position_body=LAYOUT_MAP.read(f"ports/{CONFIG.FUEL_TANK_GROUP}_outlet/position_body"),
     density=FUEL_TANK_LIQUID_DENSITY,
     settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
     effective_acceleration=EFFECTIVE_ACCELERATION,

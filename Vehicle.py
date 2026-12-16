@@ -38,6 +38,11 @@ FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/t
 
 
 
+# ---- Aerodynamics Map ---- #
+AERODYNAMICS_MAP = fplt.open(CONFIG.AERODYNAMICS_MAP)
+
+
+
 # ---- Engine Map ---- #
 ENGINE_MAP = fplt.open(CONFIG.ENGINE_MAP)
 
@@ -156,6 +161,17 @@ MACH_NUMBER = State()
 ANGLE_OF_ATTACK = State()
 SIDESLIP_ANGLE = State()
 TOTAL_ANGLE_OF_ATTACK = State()
+
+# ---- Aerodynamic Loads: Body Frame, Moment About Dry CG [N, N*m] ---- #
+AERODYNAMIC_FORCE_BODY = StateArray([State() for _ in range(3)])
+AERODYNAMIC_MOMENT_BODY = StateArray([State() for _ in range(3)])
+
+# ---- Static Stability (small angle of attack) ---- #
+CENTER_OF_PRESSURE_Z = State()
+STATIC_MARGIN = State()
+
+# ---- 1 When Beyond the Aerodynamics Map's Angle of Attack ---- #
+AERODYNAMICS_OUT_OF_RANGE = State()
 
 
 # ============================================================================
@@ -322,6 +338,11 @@ Vehicle.track("Wind Velocity Inertial [m/s]", WIND_VELOCITY)
 Vehicle.track("Airspeed [m/s]", AIRSPEED)
 Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 Vehicle.track("Mach Number", MACH_NUMBER)
+Vehicle.track("Aerodynamic Force Body [N]", AERODYNAMIC_FORCE_BODY)
+Vehicle.track("Aerodynamic Moment Body [N*m]", AERODYNAMIC_MOMENT_BODY)
+Vehicle.track("Center of Pressure Body Z [m]", CENTER_OF_PRESSURE_Z)
+Vehicle.track("Static Margin [cal]", STATIC_MARGIN)
+Vehicle.track("Aerodynamics Out of Range", AERODYNAMICS_OUT_OF_RANGE)
 
 # ---- Liquid Settling Tracks ---- #
 Vehicle.track("Liquid Settling Direction Body", LIQUID_SETTLING_DIRECTION_BODY)

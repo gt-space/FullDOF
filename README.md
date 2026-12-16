@@ -16,11 +16,15 @@ It's recommended that you create a [virtual environment](https://docs.python.org
 
 ### Map generation
 
-Set the desired switches in `Generators/Generate.py` to `True`. Running `python Flight.py` generates the selected maps before constructing the vehicle and running the simulation. All switches default to `False`. To generate maps without running a simulation, run `python -m Generators.Generate` from the repository root. Terrain is generated before atmosphere when both are selected.
+Set the desired switches in `Generators/Generate.py` to `True`. Running `python Flight.py` generates the selected maps before constructing the vehicle and running the simulation. All switches default to `False`. To generate maps without running a simulation, run `python -m Generators.Generate` from the repository root. Terrain is generated before atmosphere, and layout before aerodynamics, when both are selected.
 
 Individual generators can also be run as modules, for example `python -m Generators.LayoutMapGenerator` or `python -m Generators.FluidsMapGenerator`. Existing map files remain in `Maps/`.
 
 See [Glossary](Resources/GLOSSARY.md) for the main components, states and conventions.
+
+### Aerodynamics maps
+
+Flights only need `Maps/AERODYNAMICS_MAP.h5`. To regenerate it, copy `dragmodel.h5` into `Resources/` by hand (it is too large for the repository and Git ignores it), then run `python -m Generators.AerodynamicsMapGenerator`. Regenerate the map after changing the vehicle's outer shape, the nozzle exit area or `SURFACE_FINISH`. A change in mass or center of gravity does not need a new map. The simulation stops with an error if the map and the layout describe different shapes.
 
 ### Terrain maps
 

@@ -26,18 +26,49 @@ COMPOSITE_DENSITIES = {"carbon_fiber": 1550.0}
 GAUSS_POINTS, GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
 
-# ---- Dry Vehicle Inertia: Dry CG [kg*m^2] ---- #
-DRY_INERTIA_DRY_CG = np.array([
-    [1950.3444055895884, 0.0, 0.0],
-    [0.0, 1950.3444055895884, 0.0],
-    [0.0, 0.0, 4.158555075609413],
-])
+# ---- Required Geometry Features ---- #
+# Every layout source must supply these, whatever it reads. None marks a text value.
+REQUIRED_FEATURES = {
+    "airframe/length": "m",
+    "airframe/diameter": "m",
+    "airframe/nose_tip_position_body": "m",
+    "nosecone/profile": None,
+    "nosecone/length": "m",
+    "boattail/length": "m",
+    "boattail/aft_diameter": "m",
+    "fins/count": "1",
+    "fins/root_chord": "m",
+    "fins/tip_chord": "m",
+    "fins/span": "m",
+    "fins/thickness": "m",
+    "fins/tip_leading_edge_offset": "m",
+    "fins/root_leading_edge_station": "m",
+    "fins/cant_angle": "rad",
+}
 
 
 def material_density(name):
     if name in COMPOSITE_DENSITIES:
         return COMPOSITE_DENSITIES[name]
     return float(Material(name, temperature=298.15).density)
+
+
+def dry_inertia_tensor(sections, dry_station, length, diameter, nose_length, boattail_length, aft_diameter):
+    """Dry inertia about the dry CG, with each axial cell's mass in a thin ring at the local outer radius."""
+    axial = roll = 0.0
+
+    for mass, moment in sections.values():
+        mass, moment = mass[mass > 0], moment[mass > 0]
+        station = moment / mass
+
+        radius = np.interp(station, [length - boattail_length, length], [diameter / 2, aft_diameter / 2])
+        nose = station < nose_length
+        radius[nose] = nose_radius(station[nose], nose_length, diameter / 2)
+
+        axial += float(np.sum(mass * (station - dry_station)**2))
+        roll += float(np.sum(mass * radius**2))
+
+    return np.diag([axial + roll / 2, axial + roll / 2, roll])
 
 
 def grid(start, length, spacing):
@@ -324,14 +355,10 @@ def build_geometry(cfg):
 
             bore_length = barrel + 2 * inner_head
 
-            mounting = float(
-                definition.get("masses", {}).get("mounting", 0.0)
-            )
-
             edges = grid(s_start, overall_length, spacing)
 
             mass, moment = uniform_mass(
-                edges, dry_catalog_mass + mounting
+                edges, dry_catalog_mass + extras
             )
 
             containers["copv"] = (
@@ -563,7 +590,26 @@ def build_geometry(cfg):
         / dry_mass
     )
 
+    dry_inertia = dry_inertia_tensor(
+        sections,
+        dry_station,
+        s_start,
+        diameter,
+        nose_length,
+        float(cfg["fin_can"]["boattail_length"]),
+        float(cfg["fin_can"]["boattail_aft_diameter"]),
+    )
+
     # ---- Ports: Body Frame ---- #
+    # Each tank drains from the aft end of its internal volume, on the body axis.
+    outlets = {
+        f"{name}_outlet": {
+            "position_body": [0.0, 0.0, dry_station - (containers[name][0] + containers[name][1])],
+            "direction_body": [0.0, 0.0, -1.0],
+        }
+        for name in ("oxidizer_tank", "fuel_tank")
+    }
+
     ports = {
         "nozzle_exit": {
             "position_body": [
@@ -574,9 +620,10 @@ def build_geometry(cfg):
             "direction_body": [0.0, 0.0, -1.0],
             "area": CONFIG.THROAT_AREA * CONFIG.EXPANSION_RATIO,
         },
+        **outlets,
     }
 
-    return dry_mass, dry_station, s_start, diameter, containers, ports, spacing
+    return dry_mass, dry_station, dry_inertia, s_start, containers, ports, spacing
 
 
 def build_surface(cfg, length, dry_station):
@@ -646,15 +693,21 @@ def build_surface(cfg, length, dry_station):
         faces.extend(tuple(start + n for n in face) for face in local)
 
     features = {
-        "nosecone/profile": (nose["profile"], None),
-        "nosecone/length": (nose_length, "m"),
-        "boattail/length": (length - tail_start, "m"),
-        "boattail/aft_diameter": (2 * aft_radius, "m"),
-        "fins/root_chord": (root, "m"),
-        "fins/tip_chord": (tip, "m"),
-        "fins/span": (span, "m"),
-        "fins/sweep_fraction": (fin["sweep_fraction"], "1"),
-        "fins/thickness": (thickness, "m"),
+        "airframe/length": length,
+        "airframe/diameter": 2 * radius,
+        "airframe/nose_tip_position_body": [0.0, 0.0, dry_station],
+        "nosecone/profile": nose["profile"],
+        "nosecone/length": nose_length,
+        "boattail/length": length - tail_start,
+        "boattail/aft_diameter": 2 * aft_radius,
+        "fins/count": count,
+        "fins/root_chord": root,
+        "fins/tip_chord": tip,
+        "fins/span": span,
+        "fins/thickness": thickness,
+        "fins/tip_leading_edge_offset": tip_fore - fore,
+        "fins/root_leading_edge_station": fore,
+        "fins/cant_angle": float(cfg["roll"]["fin_cant"]),
     }
     return np.asarray(vertices), np.asarray(faces, dtype=np.int32), groups, features
 
@@ -718,7 +771,7 @@ def write_map(
             "dry_inertia", data=dry_inertia
         ).attrs["units"] = "kg*m^2"
 
-        vehicle.attrs["dry_inertia_source"] = "generator baseline"
+        vehicle.attrs["dry_inertia_source"] = "axial mass cells, thin rings at the local outer radius"
         vehicle.attrs["dry_cg_nose_station_m"] = dry_station
 
         vertices, faces, groups, features = surface
@@ -737,10 +790,13 @@ def write_map(
         for name, indices in groups.items():
             geometry.create_dataset(f"groups/{name}/face_indices", data=indices,
                                     dtype="i4", compression="gzip")
-        for path, (value, units) in features.items():
-            dataset = geometry.create_dataset(f"features/{path}", data=value)
+        missing = sorted(set(REQUIRED_FEATURES) - set(features))
+        if missing:
+            raise ValueError(f"Layout source is missing required features: {missing}")
+        for path, units in REQUIRED_FEATURES.items():
+            dataset = geometry.create_dataset(f"features/{path}", data=features[path])
             if units is not None:
-                if not np.isfinite(value):
+                if not np.all(np.isfinite(features[path])):
                     raise ValueError(f"Invalid feature {path}")
                 dataset.attrs["units"] = units
 
@@ -821,12 +877,10 @@ def main():
     with SIZER_CONFIG.open("r", encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
 
-    mass, dry_station, length, _, containers, ports, spacing = build_geometry(cfg)
+    mass, dry_station, dry_inertia, length, containers, ports, spacing = build_geometry(cfg)
 
     if not np.isfinite(mass) or mass <= 0 or not np.isfinite(dry_station):
         raise ValueError("Invalid dry mass or reference origin")
-
-    dry_inertia = DRY_INERTIA_DRY_CG
 
     if not np.isfinite(dry_inertia).all() or not np.allclose(dry_inertia, dry_inertia.T, rtol=0, atol=1e-12):
         raise ValueError("Dry inertia tensor must be finite and symmetric")
