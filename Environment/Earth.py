@@ -18,8 +18,8 @@ from Vehicle import (
     LATITUDE,
     LONGITUDE,
     ALTITUDE,
-    GROUND_HEIGHT,
-    HEIGHT_ABOVE_GROUND,
+    TERRAIN_HEIGHT,
+    HEIGHT_ABOVE_TERRAIN,
 )
 
 
@@ -182,5 +182,5 @@ Terrain = Map.from_hdf5(
     extrapolate=False,
 )
 
-GROUND_HEIGHT <<= Terrain.height
-HEIGHT_ABOVE_GROUND <<= ALTITUDE - GROUND_HEIGHT
+TERRAIN_HEIGHT <<= Terrain.height
+HEIGHT_ABOVE_TERRAIN <<= ALTITUDE - TERRAIN_HEIGHT

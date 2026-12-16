@@ -8,7 +8,7 @@ This reference describes the simulation symbols and their roles. Internal values
 - **ECEF (E):** Earth-centered, Earth-fixed Cartesian frame. Used for Earth geometry and gravity, not independently integrated.
 - **Body frame (B):** vehicle-fixed axes with origin at dry CG and +Z toward the nose.
 - **ECI:** Earth-centered inertial frame; not used by the current solver.
-- **Altitude:** WGS84 ellipsoidal height. Height above ground subtracts terrain height, not launch-frame Z.
+- **Altitude:** WGS84 ellipsoidal height. Height above terrain subtracts terrain height, not launch-frame Z.
 - **State:** FullFlow state object, which may hold a scalar or a matrix. A declaration alone does not imply a differential state.
 - **StateArray:** collection of FullFlow states, used for vectors and quaternion components.
 - **Expression:** derived FullFlow algebraic expression, not an independently initialized state.
@@ -27,8 +27,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `LATITUDE` | State | Geodetic latitude [deg]. | Latitude [deg] |
 | `LONGITUDE` | State | Geodetic longitude [deg]. | Longitude [deg] |
 | `ALTITUDE` | State | WGS84 ellipsoidal height [m]. | Altitude [ft]; Altitude [km] |
-| `GROUND_HEIGHT` | State | Terrain height above ellipsoid [m]. | Ground Height [m] |
-| `HEIGHT_ABOVE_GROUND` | State | Altitude minus local terrain height [m]. | Height Above Ground [m] |
+| `TERRAIN_HEIGHT` | State | Terrain height above ellipsoid [m]. | Terrain Height [m] |
+| `HEIGHT_ABOVE_TERRAIN` | State | Altitude minus local terrain height [m]. | Height Above Terrain [m] |
 | `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Inertial [m/s] |
 | `VELOCITY_BODY` | StateArray | Translational velocity in body axes [m/s]. | Velocity Body [m/s] |
 | `ACCELERATION` | StateArray | Launch-frame coordinate acceleration [m/s²]. | Acceleration Inertial [m/s2] |

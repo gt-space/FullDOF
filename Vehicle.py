@@ -63,8 +63,8 @@ POSITION_ECEF = StateArray.full((3,), 0.0)
 LATITUDE = State(CONFIG.LATITUDE)
 LONGITUDE = State(CONFIG.LONGITUDE)
 ALTITUDE = State()
-GROUND_HEIGHT = State()
-HEIGHT_ABOVE_GROUND = State()
+TERRAIN_HEIGHT = State()
+HEIGHT_ABOVE_TERRAIN = State()
 
 # ---- Inertial Frame: Velocity [m/s] ---- #
 VELOCITY = StateArray([State() for _ in range(3)])
@@ -293,8 +293,8 @@ Vehicle.track("Altitude [km]", ALTITUDE / kilo)
 Vehicle.track("Position ECEF [km]", POSITION_ECEF / kilo)
 Vehicle.track("Latitude [deg]", LATITUDE)
 Vehicle.track("Longitude [deg]", LONGITUDE)
-Vehicle.track("Ground Height [m]", GROUND_HEIGHT)
-Vehicle.track("Height Above Ground [m]", HEIGHT_ABOVE_GROUND)
+Vehicle.track("Terrain Height [m]", TERRAIN_HEIGHT)
+Vehicle.track("Height Above Terrain [m]", HEIGHT_ABOVE_TERRAIN)
 
 # ---- Acceleration Tracks ---- #
 Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)
