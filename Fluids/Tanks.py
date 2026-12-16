@@ -12,6 +12,7 @@ from fullflow import (
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
+    LAYOUT_MAP,
     OX_TANK_ULLAGE_MASS,
     FUEL_TANK_ULLAGE_MASS,
     OX_TANK_LIQUID_MASS,
@@ -197,13 +198,12 @@ FuelTankLiquid = Volume(
 EFFECTIVE_ACCELERATION = StateArray([State() for _ in range(3)])
 EFFECTIVE_ACCELERATION <<= ACCELERATION - GRAVITY
 
-# FIXME: Fix the dependency of head pressure on velocity.derivative
-'''
-# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
+
+
 OxHeadPressure = HeadPressure(
     "Ox Head Pressure",
     Vehicle,
-    position_body=CONFIG.OX_TANK_OUTLET_POSITION_BODY,
+    position_body=LAYOUT_MAP.read(f"ports/{CONFIG.OX_TANK_GROUP}_outlet/position_body"),
     density=OX_TANK_LIQUID_DENSITY,
     settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
     effective_acceleration=EFFECTIVE_ACCELERATION,
@@ -211,18 +211,17 @@ OxHeadPressure = HeadPressure(
     delta_pressure=OX_HEAD_PRESSURE,
 )
 
-# TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
 FuelHeadPressure = HeadPressure(
     "Fuel Head Pressure",
     Vehicle,
-    position_body=CONFIG.FUEL_TANK_OUTLET_POSITION_BODY,
+    position_body=LAYOUT_MAP.read(f"ports/{CONFIG.FUEL_TANK_GROUP}_outlet/position_body"),
     density=FUEL_TANK_LIQUID_DENSITY,
     settling_direction=LIQUID_SETTLING_DIRECTION_BODY,
     effective_acceleration=EFFECTIVE_ACCELERATION,
     surface_offset=FUEL_TANK_SURFACE_OFFSET,
     delta_pressure=FUEL_HEAD_PRESSURE,
 )
-'''
+
 
 OxUllageBalance = Balance(
     "Ox Liquid Surface Pressure Balance",
@@ -269,7 +268,7 @@ FuelRelief = CompressibleOrifice(
 FuelSystem = DischargeCoefficient(
     "Fuel System CdA",
     Vehicle,
-    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE, # + FUEL_HEAD_PRESSURE,
+    upstream_pressure=FUEL_TANK_LIQUID_PRESSURE + FUEL_HEAD_PRESSURE,
     downstream_pressure=FUEL_INJECTOR_MANIFOLD_PRESSURE,
     density=TankFuel.density,
     discharge_coefficient=FMV_STATE,
@@ -280,7 +279,7 @@ FuelSystem = DischargeCoefficient(
 OxSystem = DischargeCoefficient(
     "Ox System CdA",
     Vehicle,
-    upstream_pressure=OX_TANK_LIQUID_PRESSURE, # + OX_HEAD_PRESSURE,
+    upstream_pressure=OX_TANK_LIQUID_PRESSURE + OX_HEAD_PRESSURE,
     downstream_pressure=OX_INJECTOR_MANIFOLD_PRESSURE,
     density=TankOx.density,
     discharge_coefficient=OMV_STATE,

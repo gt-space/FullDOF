@@ -6,9 +6,9 @@ This reference describes the simulation symbols and their roles. Internal values
 
 - **Launch frame (L):** Earth-fixed Cartesian frame with origin at the pad, X east, Y north, Z up at the pad. Its axes remain fixed relative to Earth; terrain curves below the tangent plane.
 - **ECEF (E):** Earth-centered, Earth-fixed Cartesian frame. Used for Earth geometry and gravity, not independently integrated.
-- **Body frame (B):** vehicle-fixed axes with origin at dry CG and +Z toward the nose.
+- **Body frame (B):** vehicle-fixed, right-handed axes with origin at dry CG and +X toward the nose. Rotation about X is roll.
 - **ECI:** Earth-centered inertial frame; not used by the current solver.
-- **Altitude:** WGS84 ellipsoidal height. Height above ground subtracts terrain height, not launch-frame Z.
+- **Altitude:** WGS84 ellipsoidal height. Height above terrain subtracts terrain height, not launch-frame Z.
 - **State:** FullFlow state object, which may hold a scalar or a matrix. A declaration alone does not imply a differential state.
 - **StateArray:** collection of FullFlow states, used for vectors and quaternion components.
 - **Expression:** derived FullFlow algebraic expression, not an independently initialized state.
@@ -27,8 +27,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `LATITUDE` | State | Geodetic latitude [deg]. | Latitude [deg] |
 | `LONGITUDE` | State | Geodetic longitude [deg]. | Longitude [deg] |
 | `ALTITUDE` | State | WGS84 ellipsoidal height [m]. | Altitude [ft]; Altitude [km] |
-| `GROUND_HEIGHT` | State | Terrain height above ellipsoid [m]. | Ground Height [m] |
-| `HEIGHT_ABOVE_GROUND` | State | Altitude minus local terrain height [m]. | Height Above Ground [m] |
+| `TERRAIN_HEIGHT` | State | Terrain height above ellipsoid [m]. | Terrain Height [m] |
+| `HEIGHT_ABOVE_TERRAIN` | State | Altitude minus local terrain height [m]. | Height Above Terrain [m] |
 | `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Inertial [m/s] |
 | `VELOCITY_BODY` | StateArray | Translational velocity in body axes [m/s]. | Velocity Body [m/s] |
 | `ACCELERATION` | StateArray | Launch-frame coordinate acceleration [m/s²]. | Acceleration Inertial [m/s2] |
@@ -47,15 +47,22 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `AMBIENT_PRESSURE` | State | Atmospheric pressure [Pa]. | Ambient Pressure [psia] |
 | `AMBIENT_TEMPERATURE` | State | Atmospheric temperature [K]. | Ambient Temperature [K] |
 | `AMBIENT_DENSITY` | State | Atmospheric mass density [kg/m³]. | Ambient Density [kg/m3] |
+| `AMBIENT_SPEED_OF_SOUND` | State | Mapped speed of sound from pressure, density and neutral-species heat capacity ratio [m/s]. | Ambient Speed of Sound [m/s] |
 | `GRAVITY` | StateArray | Effective gravity (J2 plus centrifugal) in launch axes [m/s²]. | Gravity [m/s2] |
 | `WIND_VELOCITY` | StateArray | Wind in launch axes [m/s]; currently zero. | Wind Velocity Inertial [m/s] |
 | `AIR_RELATIVE_VELOCITY_LAUNCH` | StateArray | Vehicle velocity minus wind, launch axes [m/s]. | — |
 | `AIR_RELATIVE_VELOCITY_BODY` | StateArray | Air-relative velocity in body axes [m/s]. | — |
 | `AIRSPEED` | State | Magnitude of air-relative velocity [m/s]. | Airspeed [m/s] |
 | `DYNAMIC_PRESSURE` | State | Half density times airspeed squared [Pa]. | Dynamic Pressure [psia] |
+| `MACH_NUMBER` | State | Airspeed divided by speed of sound. | Mach Number |
 | `ANGLE_OF_ATTACK` | State | Body flow angle [rad]. | Angle of Attack [deg] |
 | `SIDESLIP_ANGLE` | State | Body sideslip angle [rad]. | Sideslip Angle [deg] |
 | `TOTAL_ANGLE_OF_ATTACK` | State | Total off-axis flow angle [rad]. | Total AoA [deg] |
+| `AERODYNAMIC_FORCE_BODY` | StateArray | Aerodynamic force in body axes [N]. | Aerodynamic Force Body [N] |
+| `AERODYNAMIC_MOMENT_BODY` | StateArray | Aerodynamic moment about dry CG [N·m]. | Aerodynamic Moment Body [N*m] |
+| `AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY` | State | Aerodynamic force at each airframe station in body axes [N], shape (stations, 3). | Aerodynamic Load Distributions Body [N] |
+| `CENTER_OF_PRESSURE_BODY` | StateArray | Small-angle center of pressure relative to dry CG [m]. | Center of Pressure Body [m] |
+| `STATIC_MARGIN` | State | Distance from the center of pressure forward to the wet CG, in body diameters. Positive is stable. | Static Margin [cal] |
 
 ### Mass properties and layout
 
@@ -118,6 +125,10 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `OX_INJECTOR_MASS_FLOW` | State | Oxidizer injector mass flow [kg/s]. | Ox Injector Mass Flow [kg/s] |
 | `FUEL_INJECTOR_MASS_FLOW` | State | Fuel injector mass flow [kg/s]. | Fuel Injector Mass Flow [kg/s] |
 | `THRUST` | State | Thrust magnitude [N]. | Thrust [lbf] |
+| `THRUST_COEFFICIENT` | State | Delivered thrust coefficient at ambient pressure, including `ETA_CF`. | Thrust Coefficient |
+| `CHARACTERISTIC_VELOCITY` | State | Delivered characteristic velocity [m/s]: engine map value times `ETA_CSTAR`. | Characteristic Velocity [m/s] |
+| `SPECIFIC_IMPULSE` | State | Delivered specific impulse [s]: thrust over nozzle mass flow and standard gravity. | Specific Impulse [s] |
+| `TOTAL_IMPULSE` | State | Delivered total impulse [N·s]: thrust integrated over time. | Total Impulse [lbf*s] |
 | `OX_ULLAGE_VOLUME` | Expression | Oxidizer ullage volume, container capacity minus liquid volume [m³]. | — |
 | `FUEL_ULLAGE_VOLUME` | Expression | Fuel ullage volume, container capacity minus liquid volume [m³]. | — |
 | `COMBUSTION_STATE` | Expression | Product of main valve states; combustion enable expression. | Shutdown Sequence |
@@ -127,8 +138,9 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Symbol | Type | Description |
 |---|---|---|
 | `Vehicle` | Network | FullFlow simulation network. |
-| `LAYOUT_MAP`, `FLUIDS_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, fluid-property and terrain data. |
+| `LAYOUT_MAP`, `AERODYNAMICS_MAP`, `ENGINE_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, aerodynamic, engine and terrain data. |
 | `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
+| `BODY_AXIS` | array (3,) | Body-frame unit vector toward the nose, read from the layout map. |
 | `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
 
 ## Components and functions
@@ -140,16 +152,21 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
 | Environment/Earth.py | PAD_HEIGHT, PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry, using the interpolated terrain height at the configured launch location; not states or independently tracked. |
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
-| Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
+| Vehicle.py | EARTH_RATE_LAUNCH | Shared constant StateArray [rad/s], set by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
-| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature and density at altitude, latitude and longitude. |
-| Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
+| Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |
+| Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and the initial quaternion that points the layout's body axis up the rail. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
 | Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions, including Coriolis; support gating is applied to the net loads. |
-| Aerodynamics/Freestream.py | Freestream | Computes flow angles from body-relative airflow. |
-| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure and flow angles. |
+| Aerodynamics/Freestream.py | Freestream | Computes flow angles and Mach number from body-relative airflow and speed of sound. |
+| Aerodynamics/Freestream.py | StationAirflow / AirframeAirflow | Finds the airflow across the body and the angle of attack at each station, including the effect of body rotation. |
+| Aerodynamics/Aerodynamics.py | MachTable / NormalSlope, AxialCoefficient | Interpolates each station's coefficient at the current Mach number. |
+| Aerodynamics/NormalForce.py | NormalForce / AirframeNormalForce | Computes the sideways force at each station. |
+| Aerodynamics/AxialForce.py | AxialForce / AirframeAxialForce | Computes the drag at each station. |
+| Aerodynamics/Aerodynamics.py | STATIONS_BODY | Constant position of each airframe station relative to dry CG [m], shape (stations, 3). |
+| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles, Mach number and static margin. |
 | Layout/FluidDistribution.py | FluidDistribution, load_geometry, prepare_direction | Loads tank cells, prepares settling-direction geometry and computes liquid distribution. |
 | Layout/Layout.py | COPVFluidDistribution, OxFluidDistribution, FuelFluidDistribution, VehicleInertia | Instantiates container distributions and aggregate mass properties. |
 | Layout/Inertia.py | Inertia | Combines dry and fluid mass properties to obtain wet mass, first moment, CG and inertia. |
@@ -159,8 +176,9 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Fluids/Tanks.py | OxUllage, FuelUllage, OxTankLiquid, FuelTankLiquid | Gas and liquid volume components. |
 | Fluids/Tanks.py | OxUllageBalance, FuelUllageBalance, OxRelief, FuelRelief, OxSystem, FuelSystem | Tank balances, relief and feed components. |
 | Fluids/Tanks.py | PressureRelief | Relief threshold function. |
-| Fluids/Engine.py | ManifoldOx, ManifoldFuel, ChamberGas | Interpolated fluid/combustion properties. |
+| Fluids/Engine.py | ManifoldOx, ManifoldFuel, EngineProperties | Interpolated injector fluid properties, and chamber gas properties with ideal nozzle performance. |
 | Fluids/Engine.py | OxInjector, FuelInjector, OxManifold, FuelManifold, Chamber, Nozzle | Injector, balance and nozzle components. |
+| Fluids/Engine.py | TotalImpulse / EngineImpulse | Integrates thrust over time. |
 | Controls/BangBang.py | BangBang, OxBangBang, FuelBangBang | Pressure-based bang-bang command and sequences. |
 | Controls/SwitchValves.py | SwitchValves, OxSwitchCondition, FuelSwitchCondition | Pressure-dependent switching functions and sequences. |
 | Sequences/MainValves.py | LowPropellant, LowPropellantEvent, MainValveSequence | Propellant reserve detection and main valve/support sequencing. |
@@ -174,15 +192,19 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 |---|---|
 | CONFIGURATION/ENVIRONMENT.py | Launch location, date/time and rail geometry. |
 | CONFIGURATION/DYNAMICS.py | Earth rotation switch, initial position, momenta, nozzle direction, settling direction and support. |
+| CONFIGURATION/AERODYNAMICS.py | Surface finish and drag multiplier. |
 | CONFIGURATION/FLUIDS.py | Fluid identities, initial thermodynamic conditions and fluid-system inputs. |
+| CONFIGURATION/ENGINE.py | Injector, chamber and nozzle inputs, nozzle chemistry model (`NFZ`) and efficiencies. |
 | CONFIGURATION/CONTROLS.py | Control settings. |
 | CONFIGURATION/SIMULATION.py | Time integration and output settings. |
 | CONFIGURATION/MAPS.py | Map paths and group names. |
 | Generators/Generate.py | Boolean selection and ordered generation of maps. |
 | Generators/LayoutMapGenerator.py | Vehicle-specific layout and container geometry map; shared output schema. |
-| Generators/FluidsMapGenerator.py | Fluid and combustion property maps. |
+| Generators/AerodynamicsMapGenerator.py | Airframe load distribution for the current layout, from the layout map and the RASAero II deck. |
+| Generators/FluidsMapGenerator.py | Pressurant, oxidizer and fuel property maps. |
+| Generators/EngineMapGenerator.py | Chamber gas properties and ideal nozzle performance, indexed by chamber pressure, mixture ratio, expansion ratio and nfz. |
 | Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain grid. |
 | Generators/AtmosphereMapGenerator.py | Fixed-time atmosphere property grid indexed by altitude, latitude and longitude. |
 | Generators/MapData.py | Temporary HDF5 rectangular-grid writer used only by generators. |
 
-The environment implementation status and planned changes are described in [ENVIRONMENT_ROADMAP.md](ENVIRONMENT_ROADMAP.md). This glossary is a reference, not a replacement for the source; update it when symbols or track names change.
+Remaining aerodynamics work and the layout map format are described in [AERODYNAMICS_ROADMAP.md](AERODYNAMICS_ROADMAP.md). This glossary is a reference, not a replacement for the source; update it when symbols or track names change.

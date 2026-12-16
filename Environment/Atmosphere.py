@@ -11,6 +11,7 @@ from Vehicle import (
     AMBIENT_PRESSURE,
     AMBIENT_TEMPERATURE,
     AMBIENT_DENSITY,
+    AMBIENT_SPEED_OF_SOUND,
 )
 
 
@@ -30,3 +31,5 @@ Atmosphere = Map.from_hdf5(
 AMBIENT_PRESSURE <<= Atmosphere.pressure
 AMBIENT_TEMPERATURE <<= Atmosphere.temperature
 AMBIENT_DENSITY <<= Atmosphere.density
+
+AMBIENT_SPEED_OF_SOUND <<= Atmosphere.speed_of_sound

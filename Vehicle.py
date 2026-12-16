@@ -7,7 +7,6 @@ from scipy.constants import (
     degree,
 )
 
-import numpy as np
 import fullplot as fplt
 from fullflow import (
     Network,
@@ -36,10 +35,17 @@ COPV_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.COPV_GROUP}/total_volum
 OX_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.OX_TANK_GROUP}/total_volume"))
 FUEL_TANK_VOLUME = float(LAYOUT_MAP.read(f"containers/{CONFIG.FUEL_TANK_GROUP}/total_volume"))
 
+BODY_AXIS = LAYOUT_MAP.read("geometry/features/airframe/axis_body")     # unit vector toward the nose
 
 
-# ---- Fluid Map ---- #
-FLUIDS_MAP = fplt.open(CONFIG.FLUIDS_MAP)
+
+# ---- Aerodynamics Map ---- #
+AERODYNAMICS_MAP = fplt.open(CONFIG.AERODYNAMICS_MAP)
+
+
+
+# ---- Engine Map ---- #
+ENGINE_MAP = fplt.open(CONFIG.ENGINE_MAP)
 
 
 
@@ -53,7 +59,7 @@ TERRAIN_MAP = fplt.open(CONFIG.TERRAIN_MAP)
 # ============================================================================
 
 # ---- Earth Rotation [rad/s] ---- #
-EARTH_RATE_LAUNCH = np.zeros(3)
+EARTH_RATE_LAUNCH = StateArray.full((3,), 0.0)
 
 # ---- Inertial Frame: Position [m] ---- #
 POSITION = StateArray([State(v) for v in CONFIG.POSITION])
@@ -63,8 +69,8 @@ POSITION_ECEF = StateArray.full((3,), 0.0)
 LATITUDE = State(CONFIG.LATITUDE)
 LONGITUDE = State(CONFIG.LONGITUDE)
 ALTITUDE = State()
-GROUND_HEIGHT = State()
-HEIGHT_ABOVE_GROUND = State()
+TERRAIN_HEIGHT = State()
+HEIGHT_ABOVE_TERRAIN = State()
 
 # ---- Inertial Frame: Velocity [m/s] ---- #
 VELOCITY = StateArray([State() for _ in range(3)])
@@ -130,6 +136,7 @@ NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BO
 AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()
 AMBIENT_DENSITY = State()
+AMBIENT_SPEED_OF_SOUND = State()
 
 GRAVITY = StateArray.full((3,), 0.0)
 
@@ -150,10 +157,22 @@ AIR_VX_BODY, AIR_VY_BODY, AIR_VZ_BODY = AIR_RELATIVE_VELOCITY_BODY
 # ---- Aerodynamic Conditions ---- #
 AIRSPEED = State()
 DYNAMIC_PRESSURE = State()
+MACH_NUMBER = State()
 
 ANGLE_OF_ATTACK = State()
 SIDESLIP_ANGLE = State()
 TOTAL_ANGLE_OF_ATTACK = State()
+
+# ---- Aerodynamic Force at Each Airframe Station: Body Frame, shape (stations, 3) [N] ---- #
+AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY = State()
+
+# ---- Aerodynamic Loads: Body Frame, Moment About Dry CG [N, N*m] ---- #
+AERODYNAMIC_FORCE_BODY = StateArray([State() for _ in range(3)])
+AERODYNAMIC_MOMENT_BODY = StateArray([State() for _ in range(3)])
+
+# ---- Static Stability (small angle of attack) ---- #
+CENTER_OF_PRESSURE_BODY = StateArray([State() for _ in range(3)])
+STATIC_MARGIN = State()
 
 
 # ============================================================================
@@ -176,7 +195,7 @@ INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
 # TODO(saaketh, 2027-02-01, !low): Replace with a per-tank dynamic slosh model.
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in (0.0, 0.0, -1.0)])
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in (-1.0, 0.0, 0.0)])
 
 # ---- Liquid Surface Offsets [m] ---- #
 OX_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit when editing settling direction/slosh.
@@ -267,7 +286,13 @@ CHAMBER_TEMPERATURE = State()
 NOZZLE_MASS_FLOW = State()
 OX_INJECTOR_MASS_FLOW = State()
 FUEL_INJECTOR_MASS_FLOW = State()
+
+# ---- Engine Performance (delivered, including efficiencies) ---- #
 THRUST = State()
+THRUST_COEFFICIENT = State()
+CHARACTERISTIC_VELOCITY = State()
+SPECIFIC_IMPULSE = State()
+TOTAL_IMPULSE = State(0.0)
 
 
 # ============================================================================
@@ -285,8 +310,8 @@ Vehicle.track("Altitude [km]", ALTITUDE / kilo)
 Vehicle.track("Position ECEF [km]", POSITION_ECEF / kilo)
 Vehicle.track("Latitude [deg]", LATITUDE)
 Vehicle.track("Longitude [deg]", LONGITUDE)
-Vehicle.track("Ground Height [m]", GROUND_HEIGHT)
-Vehicle.track("Height Above Ground [m]", HEIGHT_ABOVE_GROUND)
+Vehicle.track("Terrain Height [m]", TERRAIN_HEIGHT)
+Vehicle.track("Height Above Terrain [m]", HEIGHT_ABOVE_TERRAIN)
 
 # ---- Acceleration Tracks ---- #
 Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)
@@ -303,6 +328,7 @@ Vehicle.track("Angular Acceleration Body [rad/s2]", ANGULAR_ACCELERATION)
 Vehicle.track("Ambient Pressure [psia]", AMBIENT_PRESSURE / psi)
 Vehicle.track("Ambient Temperature [K]", AMBIENT_TEMPERATURE)
 Vehicle.track("Ambient Density [kg/m3]", AMBIENT_DENSITY)
+Vehicle.track("Ambient Speed of Sound [m/s]", AMBIENT_SPEED_OF_SOUND)
 Vehicle.track("Gravity [m/s2]", GRAVITY)
 
 # ---- Aerodynamic Tracks ---- #
@@ -312,6 +338,12 @@ Vehicle.track("Total AoA [deg]", TOTAL_ANGLE_OF_ATTACK / degree)
 Vehicle.track("Wind Velocity Inertial [m/s]", WIND_VELOCITY)
 Vehicle.track("Airspeed [m/s]", AIRSPEED)
 Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
+Vehicle.track("Mach Number", MACH_NUMBER)
+Vehicle.track("Aerodynamic Force Body [N]", AERODYNAMIC_FORCE_BODY)
+Vehicle.track("Aerodynamic Moment Body [N*m]", AERODYNAMIC_MOMENT_BODY)
+Vehicle.track("Aerodynamic Load Distributions Body [N]", AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY)
+Vehicle.track("Center of Pressure Body [m]", CENTER_OF_PRESSURE_BODY)
+Vehicle.track("Static Margin [cal]", STATIC_MARGIN)
 
 # ---- Liquid Settling Tracks ---- #
 Vehicle.track("Liquid Settling Direction Body", LIQUID_SETTLING_DIRECTION_BODY)
@@ -365,4 +397,10 @@ Vehicle.track("Chamber Pressure [psia]", CHAMBER_PRESSURE / psi)
 Vehicle.track("Chamber Temperature [K]", CHAMBER_TEMPERATURE)
 Vehicle.track("Mixture Ratio", MIXTURE_RATIO)
 Vehicle.track("Nozzle Mass Flow [kg/s]", NOZZLE_MASS_FLOW)
+
+# ---- Engine Performance Tracks ---- #
 Vehicle.track("Thrust [lbf]", THRUST / lbf)
+Vehicle.track("Thrust Coefficient", THRUST_COEFFICIENT)
+Vehicle.track("Characteristic Velocity [m/s]", CHARACTERISTIC_VELOCITY)
+Vehicle.track("Specific Impulse [s]", SPECIFIC_IMPULSE)
+Vehicle.track("Total Impulse [lbf*s]", TOTAL_IMPULSE / lbf)

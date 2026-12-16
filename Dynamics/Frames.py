@@ -40,14 +40,32 @@ def quaternion_to_rotation_matrix(quaternion):
 
 
 # ---- Initial Launch Orientation ---- #
-def quaternion_from_rail(inclination_deg, heading_deg):
-    """Orientation quaternion from rail geometry"""
+def quaternion_from_rail(inclination_deg, heading_deg, body_axis):
+    """Orientation quaternion that points the body axis (toward the nose) up the rail."""
     roll = np.deg2rad(inclination_deg - 90.0) / 2.0
     yaw = -np.deg2rad(heading_deg) / 2.0
 
-    return np.array([
+    # Rotation from +Z to the rail
+    rail = np.array([
         np.cos(yaw) * np.cos(roll),
         np.cos(yaw) * np.sin(roll),
         np.sin(yaw) * np.sin(roll),
         np.sin(yaw) * np.cos(roll),
     ])
+
+    # Shortest rotation from the body axis to +Z
+    x, y, z = np.asarray(body_axis, dtype=float) / np.linalg.norm(body_axis)
+    align = np.array([1.0 + z, y, -x, 0.0])
+
+    if np.linalg.norm(align) < 1e-9:    # the axis is -Z, so turn it over about X
+        align = np.array([0.0, 1.0, 0.0, 0.0])
+
+    return quaternion_product(rail, align / np.linalg.norm(align))
+
+
+def quaternion_product(a, b):
+    """Quaternion that rotates by b, then by a."""
+    return np.r_[
+        a[0] * b[0] - a[1:] @ b[1:],
+        a[0] * b[1:] + b[0] * a[1:] + np.cross(a[1:], b[1:]),
+    ]

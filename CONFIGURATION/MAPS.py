@@ -10,10 +10,26 @@ FUEL_TANK_GROUP         = "fuel_tank"
 # ---- Fluids Map ---- #
 FLUIDS_MAP              = "Maps/FLUIDS_MAP.h5"
 
-COMBUSTION_GROUP        = "chamber"
 OXIDIZER_GROUP          = "oxygen"
 FUEL_GROUP              = "fuel"
 PRESSURANT_GROUP        = "pressurant"
+
+
+
+
+# ---- Engine Map ---- #
+ENGINE_MAP              = "Maps/ENGINE_MAP.h5"
+
+ENGINE_GROUP            = "engine"
+
+
+
+
+# ---- Aerodynamics Map ---- #
+AERODYNAMICS_MAP        = "Maps/AERODYNAMICS_MAP.h5"
+
+# Only the map generator reads this. It is too large for the repository, so add it by hand.
+DRAG_DECK               = "Resources/dragmodel.h5"
 
 
 

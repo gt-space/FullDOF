@@ -16,11 +16,15 @@ It's recommended that you create a [virtual environment](https://docs.python.org
 
 ### Map generation
 
-Set the desired switches in `Generators/Generate.py` to `True`. Running `python Flight.py` generates the selected maps before constructing the vehicle and running the simulation. All switches default to `False`. To generate maps without running a simulation, run `python -m Generators.Generate` from the repository root. Terrain is generated before atmosphere when both are selected.
+Set the desired switches in `Generators/Generate.py` to `True`. Running `python Flight.py` generates the selected maps before constructing the vehicle and running the simulation. All switches default to `False`. To generate maps without running a simulation, run `python -m Generators.Generate` from the repository root. Terrain is generated before atmosphere, and layout before aerodynamics, when both are selected.
 
 Individual generators can also be run as modules, for example `python -m Generators.LayoutMapGenerator` or `python -m Generators.FluidsMapGenerator`. Existing map files remain in `Maps/`.
 
 See [Glossary](Resources/GLOSSARY.md) for the main components, states and conventions.
+
+### Aerodynamics maps
+
+Flights only need `Maps/AERODYNAMICS_MAP.h5`. To regenerate it, copy `dragmodel.h5` into `Resources/` by hand (it is too large for the repository and Git ignores it), then run `python -m Generators.AerodynamicsMapGenerator`. Regenerate the map after changing the vehicle's outer shape, the nozzle exit area or `SURFACE_FINISH`. A change in mass or center of gravity does not need a new map. The simulation does not check that the map matches the layout.
 
 ### Terrain maps
 
@@ -32,7 +36,7 @@ For offline generation, set `DEM_DIRECTORY` to a directory containing the origin
 
 ### Atmosphere maps
 
-Run `python -m Generators.AtmosphereMapGenerator` after generating a terrain map for the configured launch location. The atmosphere map uses altitude (WGS84 ellipsoidal height), latitude and longitude at the configured launch time. Horizontal bounds follow the terrain map, with independent atmosphere grid spacing. Regenerate the atmosphere map when the launch time or terrain region changes, or when replacing an older one-dimensional map. Grid resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
+Run `python -m Generators.AtmosphereMapGenerator` after generating a terrain map for the configured launch location. The atmosphere map uses altitude (WGS84 ellipsoidal height), latitude and longitude at the configured launch time. Horizontal bounds follow the terrain map, with independent atmosphere grid spacing. The map stores pressure, temperature, density and speed of sound. Regenerate older maps that lack any of these outputs, or when the launch time or terrain region changes. Grid resolution, altitude bounds and assumed space-weather indices are set in the generator. Set `SPACE_WEATHER = "assumed"` for offline generation with explicit solar indices.
 
 ### HDF5 Files
 

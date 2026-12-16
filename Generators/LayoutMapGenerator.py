@@ -1,7 +1,7 @@
 """Generate the Elytra 3D layout map.
 
 The generator is vehicle-specific; the HDF5 schema is shared by all vehicles.
-The body origin is the dry CG, with +Z toward the nose.
+The body origin is the dry CG, with +X toward the nose.
 Geometric fluid moments are about the fixed dry-CG origin.
 
 Run: python -m Generators.LayoutMapGenerator
@@ -9,6 +9,7 @@ Output: Maps/LAYOUT_MAP.h5
 """
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import h5py
 import numpy as np
@@ -25,18 +26,51 @@ COMPOSITE_DENSITIES = {"carbon_fiber": 1550.0}
 GAUSS_POINTS, GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
 
-# ---- Dry Vehicle Inertia: Dry CG [kg*m^2] ---- #
-DRY_INERTIA_DRY_CG = np.array([
-    [1950.3444055895884, 0.0, 0.0],
-    [0.0, 1950.3444055895884, 0.0],
-    [0.0, 0.0, 4.158555075609413],
-])
+# ---- Geometry Features ---- #
+# Measurements for consumers that need more than the mesh, with their units. A layout only holds
+# the ones its vehicle has, and each consumer checks for those it needs. None marks a text value.
+FEATURE_UNITS = {
+    "airframe/length": "m",
+    "airframe/diameter": "m",
+    "airframe/nose_tip_position_body": "m",
+    "airframe/axis_body": "1",
+    "nosecone/profile": None,
+    "nosecone/length": "m",
+    "boattail/length": "m",
+    "boattail/aft_diameter": "m",
+    "fins/count": "1",
+    "fins/root_chord": "m",
+    "fins/tip_chord": "m",
+    "fins/span": "m",
+    "fins/thickness": "m",
+    "fins/tip_leading_edge_offset": "m",
+    "fins/root_leading_edge_station": "m",
+    "fins/cant_angle": "rad",
+}
 
 
 def material_density(name):
     if name in COMPOSITE_DENSITIES:
         return COMPOSITE_DENSITIES[name]
     return float(Material(name, temperature=298.15).density)
+
+
+def dry_inertia_tensor(sections, dry_station, length, diameter, nose_length, boattail_length, aft_diameter):
+    """Dry inertia about the dry CG, with each axial cell's mass in a thin ring at the local outer radius."""
+    axial = roll = 0.0
+
+    for mass, moment in sections.values():
+        mass, moment = mass[mass > 0], moment[mass > 0]
+        station = moment / mass
+
+        radius = np.interp(station, [length - boattail_length, length], [diameter / 2, aft_diameter / 2])
+        nose = station < nose_length
+        radius[nose] = nose_radius(station[nose], nose_length, diameter / 2)
+
+        axial += float(np.sum(mass * (station - dry_station)**2))
+        roll += float(np.sum(mass * radius**2))
+
+    return np.diag([roll, axial + roll / 2, axial + roll / 2])
 
 
 def grid(start, length, spacing):
@@ -129,7 +163,7 @@ def spatial_fluid_geometry(
 
     r2 = ellipsoid_outer_radius_squared(s, start, length, head, radius)
     available = np.maximum(r2 - passage**2, 0.0)
-    z = dry_station - s
+    x = dry_station - s
     weights = 0.5 * width[:, None] * GAUSS_WEIGHTS[None, :]
 
     radial = np.linspace(0.0, 1.0, radial_bins + 1)
@@ -151,41 +185,42 @@ def spatial_fluid_geometry(
     R2 = np.sum(w * d2, axis=-1)
     R3 = np.sum(w * d3, axis=-1)
     R4 = np.sum(w * d4, axis=-1)
-    ZR2 = np.sum(w * z[:, None, :] * d2, axis=-1)
-    Z2R2 = np.sum(w * z[:, None, :]**2 * d2, axis=-1)
-    ZR3 = np.sum(w * z[:, None, :] * d3, axis=-1)
+    XR2 = np.sum(w * x[:, None, :] * d2, axis=-1)
+    X2R2 = np.sum(w * x[:, None, :]**2 * d2, axis=-1)
+    XR3 = np.sum(w * x[:, None, :] * d3, axis=-1)
 
+    # Angle about the body axis, from +Y toward +Z
     theta = np.linspace(0.0, 2 * np.pi, angular_bins + 1)
     a, b = theta[:-1], theta[1:]
 
     area = (b - a) / 2
-    cx = (np.sin(b) - np.sin(a)) / 3
-    cy = (np.cos(a) - np.cos(b)) / 3
-    xx = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    yy = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    xy = (np.sin(b)**2 - np.sin(a)**2) / 8
+    cy = (np.sin(b) - np.sin(a)) / 3
+    cz = (np.cos(a) - np.cos(b)) / 3
+    yy = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    zz = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    yz = (np.sin(b)**2 - np.sin(a)**2) / 8
 
     volume = R2[:, :, None] * area
 
     first = np.empty(volume.shape + (3,))
-    first[..., 0] = R3[:, :, None] * cx
+    first[..., 0] = XR2[:, :, None] * area
     first[..., 1] = R3[:, :, None] * cy
-    first[..., 2] = ZR2[:, :, None] * area
+    first[..., 2] = R3[:, :, None] * cz
 
     inertia = np.zeros(volume.shape + (3, 3))
 
-    inertia[..., 0, 0] = (
-        R4[:, :, None] * yy
-        + Z2R2[:, :, None] * area
-    )
+    inertia[..., 0, 0] = R4[:, :, None] * (yy + zz)
     inertia[..., 1, 1] = (
-        R4[:, :, None] * xx
-        + Z2R2[:, :, None] * area
+        R4[:, :, None] * zz
+        + X2R2[:, :, None] * area
     )
-    inertia[..., 2, 2] = R4[:, :, None] * (xx + yy)
-    inertia[..., 0, 1] = inertia[..., 1, 0] = -R4[:, :, None] * xy
-    inertia[..., 0, 2] = inertia[..., 2, 0] = -ZR3[:, :, None] * cx
-    inertia[..., 1, 2] = inertia[..., 2, 1] = -ZR3[:, :, None] * cy
+    inertia[..., 2, 2] = (
+        R4[:, :, None] * yy
+        + X2R2[:, :, None] * area
+    )
+    inertia[..., 0, 1] = inertia[..., 1, 0] = -XR3[:, :, None] * cy
+    inertia[..., 0, 2] = inertia[..., 2, 0] = -XR3[:, :, None] * cz
+    inertia[..., 1, 2] = inertia[..., 2, 1] = -R4[:, :, None] * yz
 
     volume = volume.reshape(-1)
     first = first.reshape(-1, 3)
@@ -323,14 +358,10 @@ def build_geometry(cfg):
 
             bore_length = barrel + 2 * inner_head
 
-            mounting = float(
-                definition.get("masses", {}).get("mounting", 0.0)
-            )
-
             edges = grid(s_start, overall_length, spacing)
 
             mass, moment = uniform_mass(
-                edges, dry_catalog_mass + mounting
+                edges, dry_catalog_mass + extras
             )
 
             containers["copv"] = (
@@ -562,18 +593,150 @@ def build_geometry(cfg):
         / dry_mass
     )
 
+    dry_inertia = dry_inertia_tensor(
+        sections,
+        dry_station,
+        s_start,
+        diameter,
+        nose_length,
+        float(cfg["fin_can"]["boattail_length"]),
+        float(cfg["fin_can"]["boattail_aft_diameter"]),
+    )
+
     # ---- Ports: Body Frame ---- #
+    # Each tank drains from the aft end of its internal volume, on the body axis.
+    outlets = {
+        f"{name}_outlet": {
+            "position_body": [dry_station - (containers[name][0] + containers[name][1]), 0.0, 0.0],
+            "direction_body": [-1.0, 0.0, 0.0],
+        }
+        for name in ("oxidizer_tank", "fuel_tank")
+    }
+
     ports = {
         "nozzle_exit": {
             "position_body": [
-                0.0,
-                0.0,
                 dry_station - float(engine_edges[-1]),
+                0.0,
+                0.0,
             ],
+            "direction_body": [-1.0, 0.0, 0.0],
+            "area": CONFIG.THROAT_AREA * CONFIG.EXPANSION_RATIO,
         },
+        **outlets,
     }
 
-    return dry_mass, dry_station, s_start, diameter, containers, ports, spacing
+    return dry_mass, dry_station, dry_inertia, s_start, containers, ports, spacing
+
+
+def build_surface(cfg, length, dry_station):
+    vehicle, nose, fin = cfg["vehicle"], cfg["nosecone"], cfg["fin_can"]
+    if nose["profile"] != "von_karman":
+        raise ValueError(f"Unsupported nose profile {nose['profile']!r}")
+
+    radius = vehicle["OMLD"] / 2
+    nose_length = 2 * radius * nose["fineness_ratio"]
+    tail_start = length - fin["boattail_length"]
+    aft_radius = fin["boattail_aft_diameter"] / 2
+    if not (0 < nose_length < tail_start < length and min(radius, aft_radius) > 0):
+        raise ValueError("Invalid exterior dimensions")
+
+    # Shared rings at the nose shoulder and both ends of the tapered section.
+    theta = np.linspace(0, 2 * np.pi, 64, endpoint=False)
+    circle = np.column_stack((np.cos(theta), np.sin(theta)))
+    nose_stations = np.linspace(0, nose_length, 33)[1:]
+    stations = np.r_[nose_stations, tail_start, length]
+    radii = np.r_[nose_radius(nose_stations, nose_length, radius), radius, aft_radius]
+    vertices = [[dry_station, 0., 0.]]
+    faces = []
+    groups = {}
+    group_names = ["nosecone"] * len(nose_stations) + ["body", "boattail"]
+    previous = None
+    for name, station, ring_radius in zip(group_names, stations, radii):
+        ring = len(vertices) + np.arange(len(circle))
+        vertices.extend(np.column_stack((np.full(len(ring), dry_station - station), ring_radius * circle)))
+        first_face = len(faces)
+        if previous is None:
+            faces.extend((0, a, b) for a, b in zip(ring, np.roll(ring, -1)))
+        else:
+            for a, b, c, d in zip(previous, np.roll(previous, -1), ring, np.roll(ring, -1)):
+                faces.extend(((a, c, d), (a, d, b)))
+        groups.setdefault(name, []).extend(range(first_face, len(faces)))
+        previous = ring
+
+    # Nominal fixed-fin layout uses the placement and sweep conventions in
+    # Resources/dragmodel.py. The first fin sets the visualization roll datum.
+    root, tip, span = fin["root_chord"], fin["tip_chord"], fin["span"]
+    thickness, count = fin["fin_thickness"], fin["fin_count"]
+    if min(root, tip, span, thickness) <= 0 or not isinstance(count, int) or count < 0:
+        raise ValueError("Invalid fixed-fin dimensions or count")
+    aft = length if cfg["aero"]["fins_on_boattail"] else tail_start
+    fore = aft - root
+    tip_fore = fore + fin["sweep_fraction"] * (root - tip)
+    if fore < nose_length:
+        raise ValueError("Fin extends beyond the modeled mounting surface")
+    s = np.array([fore, aft, tip_fore + tip, tip_fore])
+    # The tip chord is parallel to the body axis. Span is measured from the
+    # root leading edge. The root follows the local outer radius.
+    root_radii = np.interp([fore, aft], [tail_start, length], [radius, aft_radius])
+    radial = np.r_[root_radii, np.repeat(root_radii[0] + span, 2)]
+    x = dry_station - s
+    for i, angle in enumerate(np.linspace(0, 2 * np.pi, count, endpoint=False)):
+        start = len(vertices)
+        for side in (-0.5, 0.5):
+            offset = side * thickness
+            y = radial * np.cos(angle) - offset * np.sin(angle)
+            z = radial * np.sin(angle) + offset * np.cos(angle)
+            vertices.extend(np.column_stack((x, y, z)))
+        # Two broad faces and three exposed edges. The mounting face is open.
+        local = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)]
+        for a, b in ((1, 2), (2, 3), (3, 0)):
+            local.extend(((a, a + 4, b + 4), (a, b + 4, b)))
+        groups[f"fin_{i + 1}"] = range(len(faces), len(faces) + len(local))
+        faces.extend(tuple(start + n for n in face) for face in local)
+
+    features = {
+        "airframe/length": length,
+        "airframe/diameter": 2 * radius,
+        "airframe/nose_tip_position_body": [dry_station, 0.0, 0.0],
+        "airframe/axis_body": [1.0, 0.0, 0.0],
+        "nosecone/profile": nose["profile"],
+        "nosecone/length": nose_length,
+        "boattail/length": length - tail_start,
+        "boattail/aft_diameter": 2 * aft_radius,
+        "fins/count": count,
+        "fins/root_chord": root,
+        "fins/tip_chord": tip,
+        "fins/span": span,
+        "fins/thickness": thickness,
+        "fins/tip_leading_edge_offset": tip_fore - fore,
+        "fins/root_leading_edge_station": fore,
+        "fins/cant_angle": float(cfg["roll"]["fin_cant"]),
+    }
+    return np.asarray(vertices), np.asarray(faces, dtype=np.int32), groups, features
+
+
+def validate_mesh(vertices, faces, groups):
+    if vertices.ndim != 2 or vertices.shape[1] != 3 or not np.isfinite(vertices).all():
+        raise ValueError("Expected finite Cartesian vertices")
+    if (faces.ndim != 2 or faces.shape[1] != 3 or len(faces) == 0
+            or faces.dtype.kind not in "iu" or faces.min() < 0 or faces.max() >= len(vertices)):
+        raise ValueError("Expected triangular faces with valid vertex indices")
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    if np.any(np.linalg.norm(np.cross(b - a, c - a), axis=1) == 0):
+        raise ValueError("Degenerate triangle")
+    if len(np.unique(np.sort(faces, axis=1), axis=0)) != len(faces):
+        raise ValueError("Duplicate triangle")
+    # Shared edges must have opposite traversal. Open boundary edges are valid.
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    if len(np.unique(edges, axis=0)) != len(edges):
+        raise ValueError("Inconsistent winding or nonmanifold edge")
+    for name, members in groups.items():
+        indices = np.asarray(members)
+        if (not name or "/" in name or indices.ndim != 1 or indices.dtype.kind not in "iu"
+                or not len(indices) or indices.min() < 0 or indices.max() >= len(faces)
+                or len(np.unique(indices)) != len(indices)):
+            raise ValueError(f"Invalid face indices for group {name!r}")
 
 
 def write_map(
@@ -581,8 +744,8 @@ def write_map(
     dry_mass,
     dry_station,
     dry_inertia,
-    length,
-    diameter,
+    surface,
+    joints,
     containers,
     ports,
     spacing,
@@ -593,16 +756,13 @@ def write_map(
 
     with h5py.File(output, "w") as file:
 
-        file.attrs["schema_version"] = 2
         file.attrs["reference_frame"] = "body"
         file.attrs["reference_origin"] = "dry_center_of_gravity"
-        file.attrs["axis_convention"] = "+Z toward nose, right-handed XYZ"
+        file.attrs["axis_convention"] = "+X toward nose, right-handed XYZ"
         file.attrs["position_units"] = "m"
         file.attrs["dry_inertia_reference"] = "dry CG, body axes"
         file.attrs["source_config"] = source.name
         file.attrs["fill_model"] = "3D cell moments; runtime-selected settling direction"
-
-        file.create_dataset("schema_version", data=2)
 
         # ---- Vehicle ---- #
         vehicle = file.create_group("vehicle")
@@ -615,16 +775,42 @@ def write_map(
             "dry_inertia", data=dry_inertia
         ).attrs["units"] = "kg*m^2"
 
-        vehicle.create_dataset(
-            "length", data=length
-        ).attrs["units"] = "m"
-
-        vehicle.create_dataset(
-            "body_diameter", data=diameter
-        ).attrs["units"] = "m"
-
-        vehicle.attrs["dry_inertia_source"] = "generator baseline"
+        vehicle.attrs["dry_inertia_source"] = "axial mass cells, thin rings at the local outer radius"
         vehicle.attrs["dry_cg_nose_station_m"] = dry_station
+
+        vertices, faces, groups, features = surface
+        validate_mesh(vertices, faces, groups)
+        geometry = file.create_group("geometry")
+        geometry.attrs["provenance"] = source.name + ", analytical exterior"
+        geometry.attrs["approximation"] = (
+            "Sharp ideal nose (32 profile segments), 64-sided rings, open aft rim. "
+            "Uncanted rectangular-thickness fixed fins, equally spaced from +Y, open roots. "
+            "Component surfaces are not joined at fin mounts. Canards omitted."
+        )
+        geometry.attrs["winding"] = "counterclockwise from outside"
+        geometry.attrs["index_base"] = 0
+        geometry.create_dataset("vertices", data=vertices, compression="gzip").attrs["units"] = "m"
+        geometry.create_dataset("faces", data=faces, compression="gzip")
+        for name, indices in groups.items():
+            geometry.create_dataset(f"groups/{name}/face_indices", data=indices,
+                                    dtype="i4", compression="gzip")
+        if not np.allclose(features["airframe/axis_body"], [1.0, 0.0, 0.0]):
+            raise ValueError("The body frame must have +X toward the nose")
+        for path, value in features.items():
+            units = FEATURE_UNITS[path]
+            dataset = geometry.create_dataset(f"features/{path}", data=value)
+            if units is not None:
+                if not np.all(np.isfinite(value)):
+                    raise ValueError(f"Invalid feature {path}")
+                dataset.attrs["units"] = units
+
+        for name, joint in joints.items():
+            if joint["geometry_group"] not in groups:
+                raise ValueError(f"{name}: unknown joint geometry group")
+            record = file.create_group(f"joints/{name}")
+            record.create_dataset("geometry_group", data=joint["geometry_group"])
+            write_vector(record, "position_body", joint["position_body"], "m")
+            write_vector(record, "axis_body", joint["axis_body"], "1")
 
         # ---- Fluid Containers ---- #
         group = file.create_group("containers")
@@ -641,6 +827,12 @@ def write_map(
                 dry_station,
                 capacity,
             )
+
+            if (not np.isfinite(capacity) or capacity <= 0 or np.any(volume <= 0)
+                    or not np.isclose(volume.sum(), capacity, rtol=1e-10, atol=0)
+                    or not np.isfinite(first).all() or not np.isfinite(inertia).all()
+                    or not np.allclose(inertia, inertia.swapaxes(1, 2))):
+                raise ValueError(f"{name}: invalid container moments or volume")
 
             g = group.create_group(name)
 
@@ -663,20 +855,25 @@ def write_map(
         # ---- Ports ---- #
         port_group = file.create_group("ports")
 
-        for name, geometry in ports.items():
-
+        for name, values in ports.items():
             port = port_group.create_group(name)
+            write_vector(port, "position_body", values["position_body"], "m")
+            if "direction_body" in values:
+                write_vector(port, "direction_body", values["direction_body"], "1")
+            if "area" in values:
+                area = values["area"]
+                if not np.isfinite(area) or area <= 0:
+                    raise ValueError(f"{name}: invalid port area")
+                port.create_dataset("area", data=area).attrs["units"] = "m^2"
 
-            for key, value in geometry.items():
 
-                dataset = port.create_dataset(
-                    key,
-                    data=np.asarray(value, dtype=float),
-                )
-
-                dataset.attrs["units"] = (
-                    "m" if key == "position_body" else "1"
-                )
+def write_vector(group, name, value, units):
+    vector = np.asarray(value, dtype=float)
+    if vector.shape != (3,) or not np.isfinite(vector).all():
+        raise ValueError(f"{group.name}/{name}: invalid body vector")
+    if units == "1" and not np.isclose(np.linalg.norm(vector), 1.0, rtol=0, atol=1e-10):
+        raise ValueError(f"{group.name}/{name}: expected a unit vector")
+    group.create_dataset(name, data=vector).attrs["units"] = units
 
 
 def main():
@@ -684,28 +881,24 @@ def main():
     with SIZER_CONFIG.open("r", encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
 
-    mass, dry_station, length, diameter, containers, ports, spacing = build_geometry(cfg)
+    mass, dry_station, dry_inertia, length, containers, ports, spacing = build_geometry(cfg)
 
-    dry_inertia = DRY_INERTIA_DRY_CG
+    if not np.isfinite(mass) or mass <= 0 or not np.isfinite(dry_station):
+        raise ValueError("Invalid dry mass or reference origin")
 
-    if not np.allclose(dry_inertia, dry_inertia.T, rtol=0, atol=1e-12):
-        raise ValueError("Dry inertia tensor is not symmetric")
+    if not np.isfinite(dry_inertia).all() or not np.allclose(dry_inertia, dry_inertia.T, rtol=0, atol=1e-12):
+        raise ValueError("Dry inertia tensor must be finite and symmetric")
 
     if np.linalg.eigvalsh(dry_inertia).min() <= 0:
         raise ValueError("Dry inertia tensor is not positive definite")
 
-    write_map(
-        OUTPUT,
-        mass,
-        dry_station,
-        dry_inertia,
-        length,
-        diameter,
-        containers,
-        ports,
-        spacing,
-        SIZER_CONFIG,
-    )
+    surface = build_surface(cfg, length, dry_station)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=OUTPUT.parent) as directory:
+        pending = Path(directory) / OUTPUT.name
+        write_map(pending, mass, dry_station, dry_inertia, surface,
+                  cfg.get("joints", {}), containers, ports, spacing, SIZER_CONFIG)
+        pending.replace(OUTPUT)
 
     print(f"Generated: {OUTPUT}")
     print(f"Dry mass: {mass:.6f} kg; dry CG: {dry_station:.6f} m aft of nose")

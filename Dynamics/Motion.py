@@ -8,6 +8,7 @@ import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
     LAYOUT_MAP,
+    BODY_AXIS,
     POSITION,
     VELOCITY,
     VELOCITY_BODY,
@@ -34,6 +35,8 @@ from Vehicle import (
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
     AIR_RELATIVE_VELOCITY_LAUNCH,
+    AERODYNAMIC_FORCE_BODY,
+    AERODYNAMIC_MOMENT_BODY,
 )
 
 from .Coriolis import Coriolis
@@ -62,6 +65,7 @@ if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
 QUATERNION.value = quaternion_from_rail(
     CONFIG.RAIL_INCLINATION,
     CONFIG.RAIL_HEADING,
+    body_axis=BODY_AXIS,
 )
 
 ROTATION_BODY_TO_LAUNCH <<= lambda: (
@@ -95,10 +99,11 @@ VehicleCoriolis = Coriolis(
 
 
 # ---- Applied Body Loads ---- #
-APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY + VehicleCoriolis.force
+APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY + AERODYNAMIC_FORCE_BODY + VehicleCoriolis.force
 APPLIED_MOMENT_BODY = (
     -THRUST_BODY.cross(NOZZLE_POSITION_BODY)
     + CG_WET_BODY.cross(WEIGHT_BODY)
+    + AERODYNAMIC_MOMENT_BODY
     + VehicleCoriolis.moment
 )
 

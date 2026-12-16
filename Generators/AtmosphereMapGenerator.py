@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import fullplot as fplt
+import h5py
 import numpy as np
 from scipy.constants import (
     Boltzmann,
@@ -62,14 +62,15 @@ def generate():
         raise ValueError("Invalid atmosphere bounds or resolution.")
 
     root = Path(__file__).resolve().parents[1]
-    terrain = fplt.open(root / CONFIG.TERRAIN_MAP)
-    terrain_latitude = terrain.read(f"{CONFIG.TERRAIN_GROUP}/axes/latitude")
-    terrain_longitude = terrain.read(f"{CONFIG.TERRAIN_GROUP}/axes/longitude")
-    pad_height = float(interpn(
-        (terrain_latitude, terrain_longitude),
-        terrain.read(f"{CONFIG.TERRAIN_GROUP}/outputs/height"),
-        [[CONFIG.LATITUDE, CONFIG.LONGITUDE]],
-    )[0])
+    with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
+        terrain = file[CONFIG.TERRAIN_GROUP]
+        terrain_latitude = terrain["axes/latitude"][:]
+        terrain_longitude = terrain["axes/longitude"][:]
+        pad_height = float(interpn(
+            (terrain_latitude, terrain_longitude),
+            terrain["outputs/height"][:],
+            [[CONFIG.LATITUDE, CONFIG.LONGITUDE]],
+        )[0])
 
     latitude = horizontal_axis(terrain_latitude, LATITUDE_RESOLUTION)
     longitude = horizontal_axis(terrain_longitude, LONGITUDE_RESOLUTION)
@@ -140,13 +141,22 @@ def generate():
     number_densities = result[..., species]
     if np.isinf(number_densities).any() or (number_densities < 0).any():
         raise ValueError("NRLMSIS returned invalid species number densities.")
-    number_density = np.nan_to_num(number_densities, nan=0.0).sum(axis=-1)
+    number_densities = np.nan_to_num(number_densities, nan=0.0)
+    number_density = number_densities.sum(axis=-1)
     pressure = Boltzmann * temperature * number_density
 
     if (not np.isfinite(density).all() or not np.isfinite(temperature).all()
             or not np.isfinite(pressure).all() or np.any(density <= 0)
             or np.any(temperature <= 0) or np.any(pressure <= 0)):
         raise ValueError("NRLMSIS produced nonpositive or nonfinite atmosphere properties.")
+
+    # Frozen-vibration ideal-gas heat capacities for the species listed above.
+    cv_over_k = np.array([2.5, 2.5, 1.5, 1.5, 1.5, 1.5, 1.5, 2.5])
+    gamma = 1.0 + number_density / (number_densities @ cv_over_k)
+    speed_of_sound = np.sqrt(gamma * pressure / density)
+
+    if not np.isfinite(speed_of_sound).all() or np.any(speed_of_sound <= 0.0):
+        raise ValueError("Invalid atmospheric speed of sound.")
 
     filename = root / CONFIG.ATMOSPHERE_MAP
     write_map(
@@ -157,7 +167,12 @@ def generate():
             ("latitude", latitude, "deg"),
             ("longitude", longitude, "deg"),
         ],
-        outputs={"pressure": pressure, "temperature": temperature, "density": density},
+        outputs={
+            "pressure": pressure,
+            "temperature": temperature,
+            "density": density,
+            "speed_of_sound": speed_of_sound,
+        },
         metadata={
             "model": "NRLMSIS 2.1",
             "pymsis_version": getattr(pymsis, "__version__", "unknown"),
@@ -175,6 +190,8 @@ def generate():
             "pressure_units": "Pa",
             "temperature_units": "K",
             "density_units": "kg/m^3",
+            "speed_of_sound_units": "m/s",
+            "heat_capacity_model": "Frozen-vibration ideal neutral gas mixture",
         },
     )
     print(f"Wrote {filename}")

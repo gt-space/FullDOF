@@ -1,15 +1,18 @@
+from scipy.constants import g
 from fullflow import (
     Balance,
+    Component,
     DischargeCoefficient,
     IsentropicNozzle,
     Map,
+    Network,
     State,
 )
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
     Vehicle,
-    FLUIDS_MAP,
+    ENGINE_MAP,
     COMBUSTION_STATE,
     OMV_STATE,
     FMV_STATE,
@@ -27,8 +30,11 @@ from Vehicle import (
     OX_INJECTOR_MASS_FLOW,
     FUEL_INJECTOR_MASS_FLOW,
     THRUST,
+    THRUST_COEFFICIENT,
+    CHARACTERISTIC_VELOCITY,
+    SPECIFIC_IMPULSE,
+    TOTAL_IMPULSE,
 )
-
 
 # ---- Property Maps ---- #
 ManifoldOx = Map.from_hdf5(
@@ -56,27 +62,29 @@ ManifoldFuel = Map.from_hdf5(
 )
 
 
-chamber_pressure_data = FLUIDS_MAP.read(f"{CONFIG.COMBUSTION_GROUP}/axes/chamber_pressure")
-mixture_ratio_data = FLUIDS_MAP.read(f"{CONFIG.COMBUSTION_GROUP}/axes/mixture_ratio")
+chamber_pressure_data = ENGINE_MAP.read(f"{CONFIG.ENGINE_GROUP}/axes/chamber_pressure")
+mixture_ratio_data = ENGINE_MAP.read(f"{CONFIG.ENGINE_GROUP}/axes/mixture_ratio")
 
 MAP_PC = CHAMBER_PRESSURE.clip(chamber_pressure_data.min(), chamber_pressure_data.max())
 MAP_MR = MIXTURE_RATIO.clip(mixture_ratio_data.min(), mixture_ratio_data.max())
 
-ChamberGas = Map.from_hdf5(
-    "Combustion Chamber Gas",
+EngineProperties = Map.from_hdf5(
+    "Engine Properties",
     Vehicle,
-    CONFIG.FLUIDS_MAP,
-    group=CONFIG.COMBUSTION_GROUP,
+    CONFIG.ENGINE_MAP,
+    group=CONFIG.ENGINE_GROUP,
     inputs={
         "chamber_pressure": MAP_PC,
         "mixture_ratio": MAP_MR,
+        "expansion_ratio": State(CONFIG.EXPANSION_RATIO),
+        "nfz": State(CONFIG.NFZ),
     },
 )
 
 
 
 
-CHAMBER_TEMPERATURE <<= ChamberGas.temperature
+CHAMBER_TEMPERATURE <<= EngineProperties.temperature
 
 
 # ---- Components ---- #
@@ -131,10 +139,10 @@ Nozzle = IsentropicNozzle(
     "Nozzle",
     Vehicle,
     upstream_total_pressure=CHAMBER_PRESSURE,
-    upstream_total_temperature=ChamberGas.temperature,
+    upstream_total_temperature=EngineProperties.temperature,
     ambient_pressure=AMBIENT_PRESSURE,
-    specific_heat_ratio=ChamberGas.gamma,
-    gas_constant=ChamberGas.gas_constant,
+    specific_heat_ratio=EngineProperties.gamma,
+    gas_constant=EngineProperties.gas_constant,
     throat_area=EFFECTIVE_THROAT_AREA,
     expansion_ratio=CONFIG.EXPANSION_RATIO,
 )
@@ -151,9 +159,42 @@ Chamber = Balance(
     ),
 )
 
-NOZZLE_EXIT_AREA = CONFIG.THROAT_AREA * CONFIG.EXPANSION_RATIO
 
-THRUST <<= COMBUSTION_STATE * (
-    CONFIG.ETA_CF * Nozzle.mass_flow * (Nozzle.exit_velocity * CONFIG.ETA_CSTAR)
-    + (Nozzle.exit_static_pressure - AMBIENT_PRESSURE) * NOZZLE_EXIT_AREA
+# ---- Performance ---- #
+# The map's thrust coefficient is for matched exit pressure, so the pressure term is added here.
+THRUST_COEFFICIENT <<= COMBUSTION_STATE * (
+    CONFIG.ETA_CF * EngineProperties.thrust_coefficient
+    + (EngineProperties.exit_pressure - AMBIENT_PRESSURE) / CHAMBER_PRESSURE * CONFIG.EXPANSION_RATIO
+)
+
+CHARACTERISTIC_VELOCITY <<= COMBUSTION_STATE * CONFIG.ETA_CSTAR * EngineProperties.characteristic_velocity
+
+THRUST <<= THRUST_COEFFICIENT * CHAMBER_PRESSURE * CONFIG.THROAT_AREA
+
+SPECIFIC_IMPULSE <<= THRUST / (State.maximum(NOZZLE_MASS_FLOW, 1.0e-9) * g)
+
+
+# ---- Total Impulse ---- #
+class TotalImpulse(Component):
+    """Integrates thrust over time."""
+
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        thrust: State,
+        total_impulse: State,
+    ):
+        self.setup()
+
+    @property
+    def dynamics(self):
+        return [(self.total_impulse, self.thrust)]
+
+
+EngineImpulse = TotalImpulse(
+    "Engine Total Impulse",
+    Vehicle,
+    thrust=THRUST,
+    total_impulse=TOTAL_IMPULSE,
 )

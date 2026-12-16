@@ -1,8 +1,6 @@
 from scipy.constants import (
     inch,
     psi,
-    lbf,
-    atmosphere,
 )
 
 
@@ -52,26 +50,5 @@ FUEL_TANK_TEMPERATURE   = 298.15
 OX_ULLAGE_TEMPERATURE   = 293.0
 FUEL_ULLAGE_TEMPERATURE = 298.15
 
-OX_TANK_OUTLET_POSITION_BODY    = [0.0, 0.0, -1.4602379482489158]
-FUEL_TANK_OUTLET_POSITION_BODY  = [0.0, 0.0, -3.6619383596424395]
-
 OX_SYSTEM_CDA           = 0.664744509 * inch**2
 FUEL_SYSTEM_CDA         = 0.276636949 * inch**2
-
-
-# ---- Engine System ---- #
-OX_INJECTOR_CDA         = 0.44347826996038603 * inch**2
-FUEL_INJECTOR_CDA       = 0.23759267960333802 * inch**2
-
-OX_INJECTOR_MANIFOLD_PRESSURE   = atmosphere
-FUEL_INJECTOR_MANIFOLD_PRESSURE = atmosphere
-
-CHAMBER_PRESSURE        = atmosphere
-
-THROAT_AREA             = 17.848175390806922 * inch**2
-EXPANSION_RATIO         = 5.011522413650699
-NOZZLE_EXIT_PRESSURE    = 8.571289097829526 * psi
-THRUST                  = 5885.159027157791 * lbf
-
-ETA_CSTAR               = 0.90
-ETA_CF                  = 0.95
