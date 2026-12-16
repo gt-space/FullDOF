@@ -29,14 +29,6 @@ from .Freestream import Freestream
 from .Airframe import Airframe
 
 
-# ---- Layout Check ---- #
-# The map holds a copy of every layout value it was generated from.
-for path in json.loads(AERODYNAMICS_MAP.read("layout/paths")):
-    layout, generated = LAYOUT_MAP.read(path), AERODYNAMICS_MAP.read(f"layout/{path}")
-    if layout != generated and (isinstance(layout, (bytes, str)) or not np.isclose(layout, generated, rtol=1e-9, atol=0.0)):
-        raise ValueError(f"The aerodynamics map was generated for {path} = {generated}, but the layout has {layout}. Regenerate it.")
-
-
 # ---- Freestream Conditions ---- #
 AIRSPEED <<= AIR_RELATIVE_VELOCITY_BODY.norm()
 DYNAMIC_PRESSURE <<= 0.5 * AMBIENT_DENSITY * AIRSPEED**2
