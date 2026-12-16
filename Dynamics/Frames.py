@@ -13,7 +13,7 @@ def cross(a, b):
 def quaternion_to_rotation_matrix(quaternion):
     """
     Convert a quaternion to a rotation matrix.
-    Matrix from body frame to inertial frame.
+    Matrix from body frame to launch frame.
     """
     q = np.asarray(quaternion, dtype=float)
 

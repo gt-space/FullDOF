@@ -17,7 +17,7 @@ class Kinematics(Component):
         network: Network,
         position: StateArray,
         quaternion: StateArray,
-        velocity_inertial: StateArray,
+        velocity_launch: StateArray,
         angular_velocity: StateArray,
         quaternion_rate: StateArray,
     ):
@@ -39,7 +39,7 @@ class Kinematics(Component):
     def dynamics(self):
 
         return (
-            [(self.position[i], self.velocity_inertial[i])
+            [(self.position[i], self.velocity_launch[i])
              for i in range(3)]
             + [(self.quaternion[i], self.quaternion_rate[i])
                for i in range(4)]

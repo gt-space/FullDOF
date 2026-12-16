@@ -147,7 +147,7 @@ VehicleMomentum = Kinetics(
     ports=PORTS,
 )
 
-# ---- Inertial Velocity ---- #
+# ---- Launch-Frame Velocity ---- #
 VELOCITY <<= ROTATION_BODY_TO_LAUNCH @ VELOCITY_BODY
 
 
@@ -157,7 +157,7 @@ VehicleKinematics = Kinematics(
     Vehicle,
     position=POSITION,
     quaternion=QUATERNION,
-    velocity_inertial=VELOCITY,
+    velocity_launch=VELOCITY,
     angular_velocity=ANGULAR_VELOCITY,
     quaternion_rate=QUATERNION_RATE,
 )

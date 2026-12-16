@@ -7,7 +7,7 @@ This reference describes the simulation symbols and their roles. Internal values
 - **Launch frame (L):** Earth-fixed Cartesian frame with origin at the pad, X east, Y north, Z up at the pad. Its axes remain fixed relative to Earth; terrain curves below the tangent plane.
 - **ECEF (E):** Earth-centered, Earth-fixed Cartesian frame. Used for Earth geometry and gravity, not independently integrated.
 - **Body frame (B):** vehicle-fixed, right-handed axes with origin at dry CG and +X toward the nose. Rotation about X is roll.
-- **ECI:** Earth-centered inertial frame; not used by the current solver.
+- **ECI:** Earth-centered inertial frame with ECEF's origin and +Z axis. It does not rotate, and lines up with ECEF at launch (t = 0). Calculated for output only, not integrated.
 - **Altitude:** WGS84 ellipsoidal height. Height above terrain subtracts terrain height, not launch-frame Z.
 - **State:** FullFlow state object, which may hold a scalar or a matrix. A declaration alone does not imply a differential state.
 - **StateArray:** collection of FullFlow states, used for vectors and quaternion components.
@@ -16,7 +16,7 @@ This reference describes the simulation symbols and their roles. Internal values
 
 ## Vehicle symbols
 
-Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code; the legacy "Inertial" labels refer to launch-frame quantities, not ECI.
+Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code.
 
 ### Dynamics and environment
 
@@ -24,14 +24,15 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 |---|---|---|---|
 | `POSITION` | StateArray | Dry-CG reference position in pad-fixed ENU [m]. | Position Launch [km] |
 | `POSITION_ECEF` | StateArray | Earth-centered, Earth-fixed position [m]. | Position ECEF [km] |
+| `POSITION_ECI` | StateArray | Earth-centered inertial position [m]. | Position ECI [km] |
 | `LATITUDE` | State | Geodetic latitude [deg]. | Latitude [deg] |
 | `LONGITUDE` | State | Geodetic longitude [deg]. | Longitude [deg] |
 | `ALTITUDE` | State | WGS84 ellipsoidal height [m]. | Altitude [ft]; Altitude [km] |
 | `TERRAIN_HEIGHT` | State | Terrain height above ellipsoid [m]. | Terrain Height [m] |
 | `HEIGHT_ABOVE_TERRAIN` | State | Altitude minus local terrain height [m]. | Height Above Terrain [m] |
-| `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Inertial [m/s] |
+| `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Launch [m/s] |
 | `VELOCITY_BODY` | StateArray | Translational velocity in body axes [m/s]. | Velocity Body [m/s] |
-| `ACCELERATION` | StateArray | Launch-frame coordinate acceleration [m/s²]. | Acceleration Inertial [m/s2] |
+| `ACCELERATION` | StateArray | Launch-frame coordinate acceleration [m/s²]. | Acceleration Launch [m/s2] |
 | `ACCELERATION_BODY` | StateArray | Coordinate acceleration resolved in body axes [m/s²]. | Acceleration Body [m/s2] |
 | `QUATERNION` | StateArray | Body-to-launch attitude quaternion (scalar first). | Quaternion |
 | `QUATERNION_RATE` | StateArray | Quaternion time derivative [1/s]. | — |
@@ -49,7 +50,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `AMBIENT_DENSITY` | State | Atmospheric mass density [kg/m³]. | Ambient Density [kg/m3] |
 | `AMBIENT_SPEED_OF_SOUND` | State | Mapped speed of sound from pressure, density and neutral-species heat capacity ratio [m/s]. | Ambient Speed of Sound [m/s] |
 | `GRAVITY` | StateArray | Effective gravity (J2 plus centrifugal) in launch axes [m/s²]. | Gravity [m/s2] |
-| `WIND_VELOCITY` | StateArray | Wind in launch axes [m/s]; currently zero. | Wind Velocity Inertial [m/s] |
+| `WIND_VELOCITY` | StateArray | Wind in launch axes [m/s]; currently zero. | Wind Velocity Launch [m/s] |
 | `AIR_RELATIVE_VELOCITY_LAUNCH` | StateArray | Vehicle velocity minus wind, launch axes [m/s]. | — |
 | `AIR_RELATIVE_VELOCITY_BODY` | StateArray | Air-relative velocity in body axes [m/s]. | — |
 | `AIRSPEED` | State | Magnitude of air-relative velocity [m/s]. | Airspeed [m/s] |
@@ -150,8 +151,10 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Earth.py | Earth, Terrain | Convert launch position to ECEF/geodetic states and evaluate ground elevation from the terrain map. |
 | Environment/Earth.py | geodetic_to_ecef, ecef_to_geodetic | Forward/inverse WGS84 coordinate transformations. |
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
+| Environment/Earth.py | ecef_to_eci_matrix, ROTATION_ECEF_TO_ECI | Rotation from ECEF to ECI at the current time; not tracked. |
 | Environment/Earth.py | PAD_HEIGHT, PAD_POSITION_ECEF, ROTATION_LAUNCH_TO_ECEF | Constant launch geometry, using the interpolated terrain height at the configured launch location; not states or independently tracked. |
 | Environment/Earth.py | EARTH_RATE | Physical Earth rotation rate [rad/s], constant float used for gravity; not tracked. |
+| Environment/Earth.py | EARTH_RATE_ECEF | Earth rotation vector in ECEF [rad/s], constant array; zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Vehicle.py | EARTH_RATE_LAUNCH | Shared constant StateArray [rad/s], set by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |

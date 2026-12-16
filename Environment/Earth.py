@@ -14,6 +14,7 @@ from Vehicle import (
     TERRAIN_MAP,
     POSITION,
     POSITION_ECEF,
+    POSITION_ECI,
     EARTH_RATE_LAUNCH,
     LATITUDE,
     LONGITUDE,
@@ -114,10 +115,10 @@ PAD_HEIGHT = float(interpn(
 
 PAD_POSITION_ECEF = geodetic_to_ecef(CONFIG.LATITUDE, CONFIG.LONGITUDE, PAD_HEIGHT)
 ROTATION_LAUNCH_TO_ECEF = enu_to_ecef_matrix(CONFIG.LATITUDE, CONFIG.LONGITUDE)
-EARTH_RATE_LAUNCH.value = (
-    ROTATION_LAUNCH_TO_ECEF.T @ np.array([0.0, 0.0, EARTH_RATE])
-    if CONFIG.EARTH_ROTATION else 0.0
-)
+
+# Earth's rotation, about +Z in both ECEF and ECI
+EARTH_RATE_ECEF = np.array([0.0, 0.0, EARTH_RATE if CONFIG.EARTH_ROTATION else 0.0])
+EARTH_RATE_LAUNCH.value = ROTATION_LAUNCH_TO_ECEF.T @ EARTH_RATE_ECEF
 
 
 
@@ -166,6 +167,28 @@ Earth = Earth(
     longitude=LONGITUDE,
     altitude=ALTITUDE,
 )
+
+
+
+
+# ---- Inertial Position ---- #
+# ECI shares ECEF's origin and +Z axis, and lines up with it at launch (t = 0).
+def ecef_to_eci_matrix(time):
+    """Rotation from ECEF to ECI, with time in seconds since launch."""
+    angle = EARTH_RATE_ECEF[2] * time
+    sine, cosine = np.sin(angle), np.cos(angle)
+
+    return np.array([
+        [cosine, -sine, 0.0],
+        [  sine, cosine, 0.0],
+        [   0.0,   0.0, 1.0],
+    ])
+
+
+ROTATION_ECEF_TO_ECI = State()
+ROTATION_ECEF_TO_ECI <<= lambda: ecef_to_eci_matrix(Vehicle.time.value)
+
+POSITION_ECI <<= ROTATION_ECEF_TO_ECI @ POSITION_ECEF
 
 
 

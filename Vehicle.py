@@ -61,18 +61,19 @@ TERRAIN_MAP = fplt.open(CONFIG.TERRAIN_MAP)
 # ---- Earth Rotation [rad/s] ---- #
 EARTH_RATE_LAUNCH = StateArray.full((3,), 0.0)
 
-# ---- Inertial Frame: Position [m] ---- #
+# ---- Launch Frame: Position [m] ---- #
 POSITION = StateArray([State(v) for v in CONFIG.POSITION])
 X, Y, Z = POSITION  # East, North, Up (relative to launch pad)
 
 POSITION_ECEF = StateArray.full((3,), 0.0)
+POSITION_ECI = StateArray([State() for _ in range(3)])
 LATITUDE = State(CONFIG.LATITUDE)
 LONGITUDE = State(CONFIG.LONGITUDE)
 ALTITUDE = State()
 TERRAIN_HEIGHT = State()
 HEIGHT_ABOVE_TERRAIN = State()
 
-# ---- Inertial Frame: Velocity [m/s] ---- #
+# ---- Launch Frame: Velocity [m/s] ---- #
 VELOCITY = StateArray([State() for _ in range(3)])
 VX, VY, VZ = VELOCITY
 
@@ -80,7 +81,7 @@ VX, VY, VZ = VELOCITY
 VELOCITY_BODY = StateArray([State() for _ in range(3)])
 VX_BODY, VY_BODY, VZ_BODY = VELOCITY_BODY
 
-# ---- Inertial Frame: Acceleration [m/s^2] ---- #
+# ---- Launch Frame: Acceleration [m/s^2] ---- #
 ACCELERATION = StateArray([State() for _ in range(3)])
 
 # ---- Body Frame: Acceleration [m/s^2] ---- #
@@ -94,7 +95,7 @@ Q0, Q1, Q2, Q3 = QUATERNION
 QUATERNION_RATE = StateArray([State() for _ in range(4)])
 DQ0, DQ1, DQ2, DQ3 = QUATERNION_RATE
 
-# ---- Body-to-Inertial Rotation ---- #
+# ---- Body-to-Launch Rotation ---- #
 ROTATION_BODY_TO_LAUNCH = State()
 
 # ---- Body Frame: Angular Velocity [rad/s] ---- #
@@ -144,7 +145,7 @@ GRAVITY = StateArray.full((3,), 0.0)
 WIND_VELOCITY = StateArray.full((3,), 0.0)
 WIND_X, WIND_Y, WIND_Z = WIND_VELOCITY
 
-# ---- Air-Relative Velocity: Inertial Frame [m/s] ---- #
+# ---- Air-Relative Velocity: Launch Frame [m/s] ---- #
 AIR_RELATIVE_VELOCITY_LAUNCH = StateArray([State() for _ in range(3)])
 AIR_RELATIVE_VX, AIR_RELATIVE_VY, AIR_RELATIVE_VZ = AIR_RELATIVE_VELOCITY_LAUNCH
 
@@ -302,19 +303,20 @@ TOTAL_IMPULSE = State(0.0)
 
 # ---- Kinematics Tracks ---- #
 Vehicle.track("Position Launch [km]", POSITION / kilo)
-Vehicle.track("Velocity Inertial [m/s]", VELOCITY)
+Vehicle.track("Velocity Launch [m/s]", VELOCITY)
 Vehicle.track("Velocity Body [m/s]", VELOCITY_BODY)
 
 Vehicle.track("Altitude [ft]", ALTITUDE / foot)
 Vehicle.track("Altitude [km]", ALTITUDE / kilo)
 Vehicle.track("Position ECEF [km]", POSITION_ECEF / kilo)
+Vehicle.track("Position ECI [km]", POSITION_ECI / kilo)
 Vehicle.track("Latitude [deg]", LATITUDE)
 Vehicle.track("Longitude [deg]", LONGITUDE)
 Vehicle.track("Terrain Height [m]", TERRAIN_HEIGHT)
 Vehicle.track("Height Above Terrain [m]", HEIGHT_ABOVE_TERRAIN)
 
 # ---- Acceleration Tracks ---- #
-Vehicle.track("Acceleration Inertial [m/s2]", ACCELERATION)
+Vehicle.track("Acceleration Launch [m/s2]", ACCELERATION)
 Vehicle.track("Acceleration Body [m/s2]", ACCELERATION_BODY)
 
 # ---- Orientation Tracks ---- #
@@ -335,7 +337,7 @@ Vehicle.track("Gravity [m/s2]", GRAVITY)
 Vehicle.track("Angle of Attack [deg]", ANGLE_OF_ATTACK / degree)
 Vehicle.track("Sideslip Angle [deg]", SIDESLIP_ANGLE / degree)
 Vehicle.track("Total AoA [deg]", TOTAL_ANGLE_OF_ATTACK / degree)
-Vehicle.track("Wind Velocity Inertial [m/s]", WIND_VELOCITY)
+Vehicle.track("Wind Velocity Launch [m/s]", WIND_VELOCITY)
 Vehicle.track("Airspeed [m/s]", AIRSPEED)
 Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 Vehicle.track("Mach Number", MACH_NUMBER)
