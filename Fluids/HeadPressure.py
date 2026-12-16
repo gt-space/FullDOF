@@ -6,8 +6,6 @@ from fullflow import (
     StateArray
 )
 
-
-# TODO(saaketh, 2027-01-10): Revisit head pressure.
 class HeadPressure(Component):
 
     def __init__(

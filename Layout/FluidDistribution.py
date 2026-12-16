@@ -103,11 +103,6 @@ class FluidDistribution(Component):
 
 def load_geometry(file, group):
 
-    version = int(file.read("schema_version"))
-
-    if version != 2:
-        raise ValueError(f"Unsupported layout map version: {version}")
-
     path = f"containers/{group}"
 
     volume = np.asarray(file.read(f"{path}/cell_volume"), dtype=float)

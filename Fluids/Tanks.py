@@ -206,8 +206,8 @@ FuelTankLiquid = Volume(
 EFFECTIVE_ACCELERATION = StateArray([State() for _ in range(3)])
 EFFECTIVE_ACCELERATION <<= ACCELERATION - GRAVITY
 
-# FIXME: Fix the dependency of head pressure on velocity.derivative
-'''
+
+
 # TODO(saaketh, 2027-02-01, !low): Get outlet coordinates from layout
 OxHeadPressure = HeadPressure(
     "Ox Head Pressure",
@@ -231,7 +231,7 @@ FuelHeadPressure = HeadPressure(
     surface_offset=FUEL_TANK_SURFACE_OFFSET,
     delta_pressure=FUEL_HEAD_PRESSURE,
 )
-'''
+
 
 OxUllageBalance = Balance(
     "Ox Liquid Surface Pressure Balance",
