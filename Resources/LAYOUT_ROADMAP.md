@@ -22,6 +22,7 @@ Every source supplies these under `geometry/features`. They are measured by the 
 | `airframe/length` | m | Nose tip to aft plane |
 | `airframe/diameter` | m | Cylindrical body diameter; sets the aerodynamic reference area |
 | `airframe/nose_tip_position_body` | m | Nose tip in the body frame, shape (3,) |
+| `airframe/axis_body` | 1 | Unit vector along the body toward the nose, shape (3,) |
 | `nosecone/profile` | text | `von_karman`, `ogive` or `conical` |
 | `nosecone/length` | m | Nose tip to shoulder |
 | `boattail/length`, `boattail/aft_diameter` | m | Boattail dimensions |

@@ -21,7 +21,7 @@ Goal: provide vehicle-independent aerodynamic components using compact, vehicle-
 | `crossflow` | `crossflow_mach` | `coefficient`: viscous crossflow force coefficient over sin²α |
 | `crossflow_shape` | `station` | `share`: fraction of the crossflow force carried by each station |
 | `reference` | | Reference area and diameter, and the deck's largest angle of attack |
-| `layout` | | Copies of the layout values used, checked against the layout map at startup |
+| `layout` | | Copies of the layout values used, for reference |
 
 Stations are in metres aft of the nose tip, so a change in mass does not change the map.
 
@@ -35,7 +35,7 @@ Do not tabulate normal force or center of pressure against angle of attack inste
 ### Assumptions and limits
 
 - The totals are RASAero II's. How each part's load is spread along the body is an assumption of the deck. It does not affect rigid-body motion, apart from slightly affecting damping, but it does matter for bending loads.
-- The deck covers Mach 0.1 to 10 and 0 to 15 degrees. Below Mach 0.1 the coefficients are held. Above Mach 10 the simulation stops. Beyond 15 degrees the loads are only rough, and `AERODYNAMICS_OUT_OF_RANGE` is 1.
+- The deck covers Mach 0.1 to 10 and 0 to 15 degrees. Below Mach 0.1 the coefficients are held. Above Mach 10 the simulation stops. Beyond 15 degrees the simulation continues, because a windy launch starts there at almost no airspeed, but the loads are only rough. Check `TOTAL_ANGLE_OF_ATTACK` before trusting them.
 - The deck covers four fins that end at the aft plane or at the start of the boattail, and a nozzle exit flush with the aft plane. Elytra's nozzle exit is 90 mm inside the boattail.
 - Elytra's fin root chord (20 in) and tip chord (8 in) are at the deck's upper limits.
 - The deck assumes sea-level air at every Mach number. Skin friction is about half of the drag, so drag reads low at high altitude.
@@ -54,7 +54,7 @@ Do not tabulate normal force or center of pressure against angle of attack inste
 
 ## Later
 
-- Structural loads, from `Airframe.station_loads` at saved flight states. These also need the dry mass distribution in the layout map.
+- Structural loads, from the tracked `AIRFRAME_LOADS_BODY` at `AIRFRAME_STATIONS_BODY`. These also need the dry mass distribution in the layout map.
 - Skin friction correction for altitude.
 - Canard control Sequence.
 - Rail constraint and landing detection.

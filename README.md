@@ -24,7 +24,7 @@ See [Glossary](Resources/GLOSSARY.md) for the main components, states and conven
 
 ### Aerodynamics maps
 
-Flights only need `Maps/AERODYNAMICS_MAP.h5`. To regenerate it, copy `dragmodel.h5` into `Resources/` by hand (it is too large for the repository and Git ignores it), then run `python -m Generators.AerodynamicsMapGenerator`. Regenerate the map after changing the vehicle's outer shape, the nozzle exit area or `SURFACE_FINISH`. A change in mass or center of gravity does not need a new map. The simulation stops with an error if the map and the layout describe different shapes.
+Flights only need `Maps/AERODYNAMICS_MAP.h5`. To regenerate it, copy `dragmodel.h5` into `Resources/` by hand (it is too large for the repository and Git ignores it), then run `python -m Generators.AerodynamicsMapGenerator`. Regenerate the map after changing the vehicle's outer shape, the nozzle exit area or `SURFACE_FINISH`. A change in mass or center of gravity does not need a new map. The simulation does not check that the map matches the layout.
 
 ### Terrain maps
 

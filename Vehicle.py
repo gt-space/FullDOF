@@ -162,16 +162,20 @@ ANGLE_OF_ATTACK = State()
 SIDESLIP_ANGLE = State()
 TOTAL_ANGLE_OF_ATTACK = State()
 
+# ---- Airframe Stations and Load at Each, shape (stations, 3) [m, N] ---- #
+AIRFRAME_STATIONS_BODY = State(
+    LAYOUT_MAP.read("geometry/features/airframe/nose_tip_position_body")
+    - np.outer(AERODYNAMICS_MAP.read("airframe/axes/station"), LAYOUT_MAP.read("geometry/features/airframe/axis_body"))
+)
+AIRFRAME_LOADS_BODY = State()
+
 # ---- Aerodynamic Loads: Body Frame, Moment About Dry CG [N, N*m] ---- #
 AERODYNAMIC_FORCE_BODY = StateArray([State() for _ in range(3)])
 AERODYNAMIC_MOMENT_BODY = StateArray([State() for _ in range(3)])
 
 # ---- Static Stability (small angle of attack) ---- #
-CENTER_OF_PRESSURE_Z = State()
+CENTER_OF_PRESSURE_BODY = StateArray([State() for _ in range(3)])
 STATIC_MARGIN = State()
-
-# ---- 1 When Beyond the Aerodynamics Map's Angle of Attack ---- #
-AERODYNAMICS_OUT_OF_RANGE = State()
 
 
 # ============================================================================
@@ -340,9 +344,9 @@ Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 Vehicle.track("Mach Number", MACH_NUMBER)
 Vehicle.track("Aerodynamic Force Body [N]", AERODYNAMIC_FORCE_BODY)
 Vehicle.track("Aerodynamic Moment Body [N*m]", AERODYNAMIC_MOMENT_BODY)
-Vehicle.track("Center of Pressure Body Z [m]", CENTER_OF_PRESSURE_Z)
+Vehicle.track("Airframe Loads Body [N]", AIRFRAME_LOADS_BODY)
+Vehicle.track("Center of Pressure Body [m]", CENTER_OF_PRESSURE_BODY)
 Vehicle.track("Static Margin [cal]", STATIC_MARGIN)
-Vehicle.track("Aerodynamics Out of Range", AERODYNAMICS_OUT_OF_RANGE)
 
 # ---- Liquid Settling Tracks ---- #
 Vehicle.track("Liquid Settling Direction Body", LIQUID_SETTLING_DIRECTION_BODY)
