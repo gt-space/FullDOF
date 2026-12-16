@@ -6,8 +6,11 @@ from fullflow import (
     StateArray,
 )
 
-class Kinetics(Component):
-    """Momentum/angular momentum to velocity and angular velocity conversion."""
+from .Frames import cross
+
+
+class Velocity(Component):
+    """Velocity and angular velocity from momentum."""
     def __init__(
         self,
         name: str,
@@ -17,13 +20,9 @@ class Kinetics(Component):
         inertia: State,
         linear_momentum: StateArray,
         angular_momentum: StateArray,
-        force: StateArray,
-        moment: StateArray,
         velocity: StateArray,
         angular_velocity: StateArray,
         ports: list,
-        linear_rate: StateArray,
-        angular_rate: StateArray,
     ):
         self.setup()
 
@@ -67,6 +66,36 @@ class Kinetics(Component):
         self.velocity.value = v
         self.angular_velocity.value = omega
 
+
+class Kinetics(Component):
+    """Momentum rates from the applied loads."""
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        linear_momentum: StateArray,
+        angular_momentum: StateArray,
+        force: StateArray,
+        moment: StateArray,
+        velocity: StateArray,
+        angular_velocity: StateArray,
+        ports: list,
+        linear_rate: StateArray,
+        angular_rate: StateArray,
+    ):
+        self.setup()
+
+    @property
+    def ignored_export_attributes(self):
+        return {"ports"}
+
+    def evaluate_states(self):
+
+        P = self.linear_momentum.value
+        H = self.angular_momentum.value
+        v = self.velocity.value
+        omega = self.angular_velocity.value
+
         linear_flux = np.zeros(3)
         angular_flux = np.zeros(3)
 
@@ -80,21 +109,21 @@ class Kinetics(Component):
 
             u = np.asarray(moving[0].value) if moving else np.zeros(3)
 
-            outlet_velocity = v + np.cross(omega, r) + u
+            outlet_velocity = v + cross(omega, r) + u
 
             linear_flux += mu * outlet_velocity
-            angular_flux += mu * np.cross(r, outlet_velocity)
+            angular_flux += mu * cross(r, outlet_velocity)
 
         self.linear_rate.value = (
             self.force.value
-            - np.cross(omega, P)
+            - cross(omega, P)
             - linear_flux
         )
 
         self.angular_rate.value = (
             self.moment.value
-            - np.cross(omega, H)
-            - np.cross(v, P)
+            - cross(omega, H)
+            - cross(v, P)
             - angular_flux
         )
 

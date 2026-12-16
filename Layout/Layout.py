@@ -11,9 +11,7 @@ from Vehicle import (
     OX_TANK_ULLAGE_DENSITY,
     FUEL_TANK_ULLAGE_MASS,
     FUEL_TANK_ULLAGE_DENSITY,
-    OX_TANK_LIQUID_MASS,
     OX_TANK_LIQUID_DENSITY,
-    FUEL_TANK_LIQUID_MASS,
     FUEL_TANK_LIQUID_DENSITY,
     OX_TANK_LIQUID_VOLUME,
     FUEL_TANK_LIQUID_VOLUME,
@@ -69,13 +67,15 @@ FuelFluidDistribution = FluidDistribution(
 
 
 # ---- Vehicle Mass Properties ---- #
+# Liquid mass is density times volume here. Reading it from the tank Volumes would link it to their
+# flow rates, which depend on acceleration, and make a loop that has to be repeated until it settles.
 VehicleInertia = Inertia(
     f"{CONFIG.NAME} Inertia",
     Vehicle,
     fluids=[
         (COPVFluidDistribution, COPV_GAS_MASS, COPV_GAS_DENSITY, 0.0, 0.0),
-        (OxFluidDistribution, OX_TANK_ULLAGE_MASS, OX_TANK_ULLAGE_DENSITY, OX_TANK_LIQUID_MASS, OX_TANK_LIQUID_DENSITY),
-        (FuelFluidDistribution, FUEL_TANK_ULLAGE_MASS, FUEL_TANK_ULLAGE_DENSITY, FUEL_TANK_LIQUID_MASS, FUEL_TANK_LIQUID_DENSITY),
+        (OxFluidDistribution, OX_TANK_ULLAGE_MASS, OX_TANK_ULLAGE_DENSITY, OX_TANK_LIQUID_DENSITY * OX_TANK_LIQUID_VOLUME, OX_TANK_LIQUID_DENSITY),
+        (FuelFluidDistribution, FUEL_TANK_ULLAGE_MASS, FUEL_TANK_ULLAGE_DENSITY, FUEL_TANK_LIQUID_DENSITY * FUEL_TANK_LIQUID_VOLUME, FUEL_TANK_LIQUID_DENSITY),
     ],
     dry_mass=DRY_MASS,
     dry_inertia=DRY_INERTIA,

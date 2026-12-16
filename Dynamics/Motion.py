@@ -40,12 +40,9 @@ from Vehicle import (
 )
 
 from .Coriolis import Coriolis
-from .Kinetics import Kinetics
-from .Kinematics import Kinematics
-from .Frames import (
-    quaternion_to_rotation_matrix,
-    quaternion_from_rail,
-)
+from .Kinetics import Kinetics, Velocity
+from .Kinematics import Kinematics, Orientation
+from .Frames import quaternion_from_rail
 
 
 
@@ -58,6 +55,10 @@ if NOZZLE_POSITION_BODY.shape != (3,) or not np.all(np.isfinite(NOZZLE_POSITION_
 if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
     raise ValueError("Initial nozzle direction must be a unit vector")
 
+PORTS = [
+    (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
+]
+
 
 
 
@@ -68,8 +69,11 @@ QUATERNION.value = quaternion_from_rail(
     body_axis=BODY_AXIS,
 )
 
-ROTATION_BODY_TO_LAUNCH <<= lambda: (
-    quaternion_to_rotation_matrix(QUATERNION.value)
+VehicleOrientation = Orientation(
+    f"{CONFIG.NAME} Orientation",
+    Vehicle,
+    quaternion=QUATERNION,
+    rotation=ROTATION_BODY_TO_LAUNCH,
 )
 
 
@@ -116,12 +120,22 @@ MOMENT_BODY <<= (1.0 - GROUND_SUPPORT_ACTIVE) * APPLIED_MOMENT_BODY
 
 
 # ---- Momentum ---- #
-VehicleMomentum = Kinetics(
-    f"{CONFIG.NAME} Kinetics",
+VehicleVelocity = Velocity(
+    f"{CONFIG.NAME} Velocity",
     Vehicle,
     mass=WET_MASS,
     first_moment=FIRST_MOMENT_BODY,
     inertia=INERTIA_ABOUT_DRY_CG,
+    linear_momentum=LINEAR_MOMENTUM_BODY,
+    angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
+    velocity=VELOCITY_BODY,
+    angular_velocity=ANGULAR_VELOCITY,
+    ports=PORTS,
+)
+
+VehicleMomentum = Kinetics(
+    f"{CONFIG.NAME} Kinetics",
+    Vehicle,
     linear_momentum=LINEAR_MOMENTUM_BODY,
     angular_momentum=ANGULAR_MOMENTUM_DRY_BODY,
     force=FORCE_BODY,
@@ -130,9 +144,7 @@ VehicleMomentum = Kinetics(
     angular_velocity=ANGULAR_VELOCITY,
     linear_rate=StateArray([State() for _ in range(3)]),
     angular_rate=StateArray([State() for _ in range(3)]),
-    ports=[
-        (NOZZLE_MASS_FLOW, NOZZLE_POSITION_BODY), # TODO(saaketh, +3m, !low): Eventually add relief valves / RCS.
-    ],
+    ports=PORTS,
 )
 
 # ---- Inertial Velocity ---- #

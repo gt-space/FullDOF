@@ -6,6 +6,8 @@ from fullflow import (
     StateArray,
 )
 
+from .Frames import cross
+
 
 class Coriolis(Component):
 
@@ -33,9 +35,9 @@ class Coriolis(Component):
         v = self.velocity.value
         omega = self.angular_velocity.value
 
-        self.force.value = -2.0 * np.cross(Omega, P)
+        self.force.value = -2.0 * cross(Omega, P)
         self.moment.value = (
-            2.0 * np.cross(I @ Omega, omega)
-            - np.trace(I) * np.cross(Omega, omega)
-            - 2.0 * np.cross(h, np.cross(Omega, v))
+            2.0 * cross(I @ Omega, omega)
+            - np.trace(I) * cross(Omega, omega)
+            - 2.0 * cross(h, cross(Omega, v))
         )

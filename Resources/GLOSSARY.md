@@ -157,7 +157,9 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |
 | Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and the initial quaternion that points the layout's body axis up the rail. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
-| Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
+| Dynamics/Kinetics.py | Velocity / VehicleVelocity | Converts momentum and mass properties into velocity and angular velocity. |
+| Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Calculates momentum rates from the applied loads; provides momentum dynamics. |
+| Dynamics/Kinematics.py | Orientation / VehicleOrientation | Calculates the body-to-launch rotation matrix from the quaternion. |
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions, including Coriolis; support gating is applied to the net loads. |
 | Aerodynamics/Freestream.py | Freestream | Computes flow angles and Mach number from body-relative airflow and speed of sound. |

@@ -2,8 +2,11 @@ import numpy as np
 from fullflow import (
     Component,
     Network,
+    State,
     StateArray,
 )
+
+from .Frames import quaternion_to_rotation_matrix
 
 
 class Kinematics(Component):
@@ -41,3 +44,19 @@ class Kinematics(Component):
             + [(self.quaternion[i], self.quaternion_rate[i])
                for i in range(4)]
         )
+
+
+class Orientation(Component):
+    """Body-to-launch rotation matrix from the quaternion."""
+
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        quaternion: StateArray,
+        rotation: State,
+    ):
+        self.setup()
+
+    def evaluate_states(self):
+        self.rotation.value = quaternion_to_rotation_matrix(self.quaternion.value)

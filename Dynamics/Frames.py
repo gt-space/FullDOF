@@ -1,6 +1,14 @@
 import numpy as np
 
 
+# ---- Cross Product ---- #
+def cross(a, b):
+    """Cross product of two 3-vectors. np.cross is several times slower for a single pair."""
+    ax, ay, az = a
+    bx, by, bz = b
+    return np.array([ay*bz - az*by, az*bx - ax*bz, ax*by - ay*bx])
+
+
 # ---- Quaternion to Rotation Matrix ---- #
 def quaternion_to_rotation_matrix(quaternion):
     """
