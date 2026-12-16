@@ -58,6 +58,11 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `ANGLE_OF_ATTACK` | State | Body flow angle [rad]. | Angle of Attack [deg] |
 | `SIDESLIP_ANGLE` | State | Body sideslip angle [rad]. | Sideslip Angle [deg] |
 | `TOTAL_ANGLE_OF_ATTACK` | State | Total off-axis flow angle [rad]. | Total AoA [deg] |
+| `AERODYNAMIC_FORCE_BODY` | StateArray | Aerodynamic force in body axes [N]. | Aerodynamic Force Body [N] |
+| `AERODYNAMIC_MOMENT_BODY` | StateArray | Aerodynamic moment about dry CG [N·m]. | Aerodynamic Moment Body [N*m] |
+| `CENTER_OF_PRESSURE_Z` | State | Small-angle center of pressure along the body axis, relative to dry CG [m]. | Center of Pressure Body Z [m] |
+| `STATIC_MARGIN` | State | Distance from the center of pressure forward to the wet CG, in body diameters. Positive is stable. | Static Margin [cal] |
+| `AERODYNAMICS_OUT_OF_RANGE` | State | 1 when the angle of attack is beyond the aerodynamics map, where loads are only rough. | Aerodynamics Out of Range |
 
 ### Mass properties and layout
 
@@ -133,7 +138,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Symbol | Type | Description |
 |---|---|---|
 | `Vehicle` | Network | FullFlow simulation network. |
-| `LAYOUT_MAP`, `ENGINE_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, engine and terrain data. |
+| `LAYOUT_MAP`, `AERODYNAMICS_MAP`, `ENGINE_MAP`, `TERRAIN_MAP` | FullPlot file handles | Read persistent geometry, aerodynamic, engine and terrain data. |
 | `COPV_VOLUME`, `OX_TANK_VOLUME`, `FUEL_TANK_VOLUME` | float | Container capacities read from the layout map [m³]. |
 | `X,Y,Z`, `VX,VY,VZ`, `Q0…Q3`, etc. | State aliases | Individual elements of their parent StateArray, not separate states. |
 
@@ -155,7 +160,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |
 | Dynamics/Motion.py | WEIGHT_BODY, THRUST_BODY, APPLIED_FORCE_BODY, APPLIED_MOMENT_BODY | Derived force and moment expressions, including Coriolis; support gating is applied to the net loads. |
 | Aerodynamics/Freestream.py | Freestream | Computes flow angles and Mach number from body-relative airflow and speed of sound. |
-| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles and Mach number. |
+| Aerodynamics/Airframe.py | Airframe / VehicleAirframe | Computes the load at each station along the body and sums it to a force and a moment about dry CG. `station_loads` gives the distribution. |
+| Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles, Mach number and static margin. Checks that the aerodynamics map matches the layout. |
 | Layout/FluidDistribution.py | FluidDistribution, load_geometry, prepare_direction | Loads tank cells, prepares settling-direction geometry and computes liquid distribution. |
 | Layout/Layout.py | COPVFluidDistribution, OxFluidDistribution, FuelFluidDistribution, VehicleInertia | Instantiates container distributions and aggregate mass properties. |
 | Layout/Inertia.py | Inertia | Combines dry and fluid mass properties to obtain wet mass, first moment, CG and inertia. |
@@ -181,6 +187,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 |---|---|
 | CONFIGURATION/ENVIRONMENT.py | Launch location, date/time and rail geometry. |
 | CONFIGURATION/DYNAMICS.py | Earth rotation switch, initial position, momenta, nozzle direction, settling direction and support. |
+| CONFIGURATION/AERODYNAMICS.py | Surface finish and drag multiplier. |
 | CONFIGURATION/FLUIDS.py | Fluid identities, initial thermodynamic conditions and fluid-system inputs. |
 | CONFIGURATION/ENGINE.py | Injector, chamber and nozzle inputs, nozzle chemistry model (`NFZ`) and efficiencies. |
 | CONFIGURATION/CONTROLS.py | Control settings. |
@@ -188,6 +195,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | CONFIGURATION/MAPS.py | Map paths and group names. |
 | Generators/Generate.py | Boolean selection and ordered generation of maps. |
 | Generators/LayoutMapGenerator.py | Vehicle-specific layout and container geometry map; shared output schema. |
+| Generators/AerodynamicsMapGenerator.py | Airframe load distribution for the current layout, from the layout map and the RASAero II deck. |
 | Generators/FluidsMapGenerator.py | Pressurant, oxidizer and fuel property maps. |
 | Generators/EngineMapGenerator.py | Chamber gas properties and ideal nozzle performance, indexed by chamber pressure, mixture ratio, expansion ratio and nfz. |
 | Generators/TerrainMapGenerator.py | Regional ellipsoidal terrain grid. |

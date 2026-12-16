@@ -5,6 +5,7 @@ from pathlib import Path
 
 # ---- Maps to Generate ---- #
 LAYOUT = False
+AERODYNAMICS = False  # needs Resources/dragmodel.h5, which is not in the repository
 FLUIDS = False
 ENGINE = False
 TERRAIN = False
@@ -15,6 +16,10 @@ def generate():
     if LAYOUT:
         from .LayoutMapGenerator import main
         main()
+
+    if AERODYNAMICS:
+        from .AerodynamicsMapGenerator import generate as generate_aerodynamics
+        generate_aerodynamics()
 
     if FLUIDS:
         from .FluidsMapGenerator import generate as generate_fluids

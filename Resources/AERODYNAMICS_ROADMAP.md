@@ -4,43 +4,58 @@ Goal: provide vehicle-independent aerodynamic components using compact, vehicle-
 
 ## Decisions
 
-- The layout map is the source of physical geometry. Vehicle-specific geometry belongs in the layout generator, not in runtime aerodynamic components.
-- Source aerodynamic decks are generation resources. The large `dragmodel.h5` stays local and is ignored by Git; its Python reader and the smaller canard resources can be tracked.
-- Generated `Maps/AERODYNAMICS_MAP.h5` should be compact enough for regular Git. Store only runtime inputs and required outputs, using compressed HDF5 datasets.
-- Use SI units internally. Document source deck units and coordinate conventions.
+- The layout map is the source of physical geometry. Vehicle-specific geometry belongs in the layout generator, not in runtime aerodynamic components. Surface finish and the drag multiplier are modeling choices and belong in `CONFIGURATION/AERODYNAMICS.py`.
+- Flights read only `Maps/AERODYNAMICS_MAP.h5`. The source decks are used only by the map generator, and their Python scripts are not used at all. `dragmodel.h5` is too large for Git, so it is added to `Resources/` by hand when the map is regenerated.
 - Aerodynamics, Dynamics, Environment and Controls communicate through `Vehicle.py`, without imports between subsystem folders. Kinetics and Kinematics remain unchanged.
-- Use resultant body-frame force and moment for rigid-body dynamics. Defer distributed loads until structural analysis requires them.
+- The airframe load is computed as a distribution along the body. Dynamics uses its sum, and structural analysis can use the distribution itself, so both come from one model.
+- Use SI units in the map. The deck's inches stay inside the generator.
 
-## Steps
+## Airframe map
 
-### 1. Layout map
+`python -m Generators.AerodynamicsMapGenerator` evaluates the deck for the current layout.
 
-The layout generator writes schema version 3 with a body-frame triangle mesh, named face groups and source measurements. Downstream generators should check which surface groups and features are present. The current analytical map omits installed canard geometry. See the [layout map contract](LAYOUT_ROADMAP.md).
+| Group | Axes | Output |
+| --- | --- | --- |
+| `airframe` | `mach`, `station` | `normal_slope`: normal force slope per radian carried by each station. `axial`: zero-angle axial force coefficient carried by each station, engine off, with the base drag on the last station |
+| `base` | `mach` | `power_on_credit`: base drag coefficient removed while the engine fires |
+| `crossflow` | `crossflow_mach` | `coefficient`: viscous crossflow force coefficient over sin²α |
+| `crossflow_shape` | `station` | `share`: fraction of the crossflow force carried by each station |
+| `reference` | | Reference area and diameter, and the deck's largest angle of attack |
+| `layout` | | Copies of the layout values used, checked against the layout map at startup |
 
-### 2. Aerodynamics map
+Stations are in metres aft of the nose tip, so a change in mass does not change the map.
 
-Create `Generators/AerodynamicsMapGenerator.py`, reading the layout map and the source decks. Generate the fixed-geometry runtime tables instead of copying the full geometry-dependent deck. Use the existing rectangular-grid HDF5 schema and add the generator switch and map path to the configuration. Preserve source model metadata and validity ranges. Keep geometry-generation logic outside the runtime components.
+At Mach number M and angle of attack α, each station carries
 
-### 3. Passive airframe model
+    normal = q A [normal_slope(M) α + share coefficient(M sin α) sin²α]
+    axial  = q A axial(M) / cos²α
 
-Review the source model's coefficient definitions, validity limits and assumptions. Establish a generic runtime interface that reads the generated map and provides body-frame resultant loads. Keep coefficient diagnostics local to Aerodynamics unless another subsystem needs them.
+Do not tabulate normal force or center of pressure against angle of attack instead. The deck only has results at 0, 5, 10 and 15 degrees, and interpolating those gives a poor slope at small angles. Building the force from its parts agrees with RASAero II's own results at 4 degrees to a median of 0.07%, compared with 5% for interpolation.
 
-### 4. Canard model
+### Assumptions and limits
 
-Review the underlying canard implementation and verify the supplied table's coefficient definitions and geometry assumptions before using it. Keep the canard model separate from passive airframe aerodynamics. Expose a single configurable deflection state in `Vehicle.py`; defer the control Sequence.
+- The totals are RASAero II's. How each part's load is spread along the body is an assumption of the deck. It does not affect rigid-body motion, apart from slightly affecting damping, but it does matter for bending loads.
+- The deck covers Mach 0.1 to 10 and 0 to 15 degrees. Below Mach 0.1 the coefficients are held. Above Mach 10 the simulation stops. Beyond 15 degrees the loads are only rough, and `AERODYNAMICS_OUT_OF_RANGE` is 1.
+- The deck covers four fins that end at the aft plane or at the start of the boattail, and a nozzle exit flush with the aft plane. Elytra's nozzle exit is 90 mm inside the boattail.
+- Elytra's fin root chord (20 in) and tip chord (8 in) are at the deck's upper limits.
+- The deck assumes sea-level air at every Mach number. Skin friction is about half of the drag, so drag reads low at high altitude.
 
-### 5. Dynamics interface
+## Done
 
-Declare shared aerodynamic force and moment states in `Vehicle.py`. Assemble aerodynamic contributions within Aerodynamics and pass the result to Motion through those states. Keep the moment reference consistent with the existing dry-CG momentum formulation.
+1. Layout map with the required geometry.
+2. Aerodynamics map and generator.
+3. Airframe loads, connected to `Motion.py` through `Vehicle.py`.
 
-### 6. Verification
+## Next
 
-Check map schema, finite values, supported input ranges, units, reference frames and interpolation against source data. Test components independently before integrated simulation. Check generated file size before committing.
+4. Roll: fin cant moment and roll damping. The airframe currently has neither.
+5. Canards: a load at each panel, driven by a `CANARD_DEFLECTION` state. The `roll/coefficient` table in `canardmodel.h5` is the normal force coefficient of one panel on that panel's own area. It does not vary with body angle of attack. The layout still needs the roll angle of each panel.
+6. Wind. A 10 m/s crosswind at rail exit is about 16 degrees angle of attack, just outside the deck.
 
 ## Later
 
-- Wind model, after aerodynamic integration.
-- Structural load distributions, when needed.
+- Structural loads, from `Airframe.station_loads` at saved flight states. These also need the dry mass distribution in the layout map.
+- Skin friction correction for altitude.
 - Canard control Sequence.
 - Rail constraint and landing detection.
 - Remaining environment verification (coordinate transformations, gravity and atmospheric interpolation).

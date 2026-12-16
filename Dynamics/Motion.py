@@ -34,6 +34,8 @@ from Vehicle import (
     NOZZLE_DIRECTION_BODY,
     AIR_RELATIVE_VELOCITY_BODY,
     AIR_RELATIVE_VELOCITY_LAUNCH,
+    AERODYNAMIC_FORCE_BODY,
+    AERODYNAMIC_MOMENT_BODY,
 )
 
 from .Coriolis import Coriolis
@@ -95,10 +97,11 @@ VehicleCoriolis = Coriolis(
 
 
 # ---- Applied Body Loads ---- #
-APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY + VehicleCoriolis.force
+APPLIED_FORCE_BODY = THRUST_BODY + WEIGHT_BODY + AERODYNAMIC_FORCE_BODY + VehicleCoriolis.force
 APPLIED_MOMENT_BODY = (
     -THRUST_BODY.cross(NOZZLE_POSITION_BODY)
     + CG_WET_BODY.cross(WEIGHT_BODY)
+    + AERODYNAMIC_MOMENT_BODY
     + VehicleCoriolis.moment
 )
 
