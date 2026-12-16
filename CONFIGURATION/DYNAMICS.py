@@ -8,7 +8,7 @@ ANGULAR_MOMENTUM_DRY_BODY   = [0.0, 0.0, 0.0]
 
 
 # ---- Nozzle ---- #
-NOZZLE_DIRECTION_BODY   = [0.0, 0.0, 1.0]
+NOZZLE_DIRECTION_BODY   = [1.0, 0.0, 0.0]
 
 
 # ---- Earth Rotation ---- #

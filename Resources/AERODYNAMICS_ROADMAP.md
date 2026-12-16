@@ -4,7 +4,7 @@ Goal: vehicle-independent aerodynamic components that read small, vehicle-specif
 
 ## Rules
 
-- **Body frame:** right-handed, origin at dry CG, +Z toward the nose. Every layout follows this, whatever it was made from. A CAD generator rotates the model into this frame when it reads it.
+- **Body frame:** right-handed, origin at dry CG, +X toward the nose. Rotation about X is roll, and angle of attack and sideslip are `atan2(vz, vx)` and `asin(vy / V)`. Every layout follows this, whatever it was made from. A CAD generator rotates the model into this frame when it reads it.
 - **Layout map:** the only source of physical geometry. It holds what the vehicle has, and each consumer reads what it needs.
 - **Flights only read maps.** `dragmodel.h5` and `canardmodel.h5` are used only by the aerodynamics map generator, and their Python scripts are not used. `dragmodel.h5` is too large for Git, so copy it into `Resources/` by hand to regenerate the map.
 - **Modeling choices** such as surface finish and drag multiplier belong in `CONFIGURATION/AERODYNAMICS.py`.
@@ -118,7 +118,7 @@ Features are measured by the source, because measuring them from the mesh would 
 | `airframe/length` | m | Nose tip to aft plane |
 | `airframe/diameter` | m | Cylindrical body diameter, which sets the reference area |
 | `airframe/nose_tip_position_body` | m | Nose tip, shape (3,) |
-| `airframe/axis_body` | 1 | Unit vector toward the nose, always +Z, shape (3,) |
+| `airframe/axis_body` | 1 | Unit vector toward the nose, always +X, shape (3,) |
 | `nosecone/profile` | text | `von_karman`, `ogive` or `conical` |
 | `nosecone/length` | m | Nose tip to shoulder |
 | `boattail/length`, `boattail/aft_diameter` | m | Boattail dimensions |

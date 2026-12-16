@@ -37,8 +37,8 @@ class Freestream(Component):
             self.total_angle_of_attack.value = 0.0
             return
 
-        self.angle_of_attack.value = np.arctan2(vy, vz)
-        self.sideslip_angle.value = np.arctan2(vx, np.hypot(vy, vz))
+        self.angle_of_attack.value = np.arctan2(vz, vx)
+        self.sideslip_angle.value = np.arctan2(vy, np.hypot(vx, vz))
 
         # Angle from the body axis, whichever way that points in the body frame
         axis = self.body_axis.value

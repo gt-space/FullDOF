@@ -6,7 +6,7 @@ This reference describes the simulation symbols and their roles. Internal values
 
 - **Launch frame (L):** Earth-fixed Cartesian frame with origin at the pad, X east, Y north, Z up at the pad. Its axes remain fixed relative to Earth; terrain curves below the tangent plane.
 - **ECEF (E):** Earth-centered, Earth-fixed Cartesian frame. Used for Earth geometry and gravity, not independently integrated.
-- **Body frame (B):** vehicle-fixed axes with origin at dry CG and +Z toward the nose.
+- **Body frame (B):** vehicle-fixed, right-handed axes with origin at dry CG and +X toward the nose. Rotation about X is roll.
 - **ECI:** Earth-centered inertial frame; not used by the current solver.
 - **Altitude:** WGS84 ellipsoidal height. Height above terrain subtracts terrain height, not launch-frame Z.
 - **State:** FullFlow state object, which may hold a scalar or a matrix. A declaration alone does not imply a differential state.

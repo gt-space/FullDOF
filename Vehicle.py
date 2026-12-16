@@ -195,7 +195,7 @@ INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
 # TODO(saaketh, 2027-02-01, !low): Replace with a per-tank dynamic slosh model.
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in (0.0, 0.0, -1.0)])
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in (-1.0, 0.0, 0.0)])
 
 # ---- Liquid Surface Offsets [m] ---- #
 OX_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit when editing settling direction/slosh.

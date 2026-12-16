@@ -1,7 +1,7 @@
 """Generate the Elytra 3D layout map.
 
 The generator is vehicle-specific; the HDF5 schema is shared by all vehicles.
-The body origin is the dry CG, with +Z toward the nose.
+The body origin is the dry CG, with +X toward the nose.
 Geometric fluid moments are about the fixed dry-CG origin.
 
 Run: python -m Generators.LayoutMapGenerator
@@ -70,7 +70,7 @@ def dry_inertia_tensor(sections, dry_station, length, diameter, nose_length, boa
         axial += float(np.sum(mass * (station - dry_station)**2))
         roll += float(np.sum(mass * radius**2))
 
-    return np.diag([axial + roll / 2, axial + roll / 2, roll])
+    return np.diag([roll, axial + roll / 2, axial + roll / 2])
 
 
 def grid(start, length, spacing):
@@ -163,7 +163,7 @@ def spatial_fluid_geometry(
 
     r2 = ellipsoid_outer_radius_squared(s, start, length, head, radius)
     available = np.maximum(r2 - passage**2, 0.0)
-    z = dry_station - s
+    x = dry_station - s
     weights = 0.5 * width[:, None] * GAUSS_WEIGHTS[None, :]
 
     radial = np.linspace(0.0, 1.0, radial_bins + 1)
@@ -185,41 +185,42 @@ def spatial_fluid_geometry(
     R2 = np.sum(w * d2, axis=-1)
     R3 = np.sum(w * d3, axis=-1)
     R4 = np.sum(w * d4, axis=-1)
-    ZR2 = np.sum(w * z[:, None, :] * d2, axis=-1)
-    Z2R2 = np.sum(w * z[:, None, :]**2 * d2, axis=-1)
-    ZR3 = np.sum(w * z[:, None, :] * d3, axis=-1)
+    XR2 = np.sum(w * x[:, None, :] * d2, axis=-1)
+    X2R2 = np.sum(w * x[:, None, :]**2 * d2, axis=-1)
+    XR3 = np.sum(w * x[:, None, :] * d3, axis=-1)
 
+    # Angle about the body axis, from +Y toward +Z
     theta = np.linspace(0.0, 2 * np.pi, angular_bins + 1)
     a, b = theta[:-1], theta[1:]
 
     area = (b - a) / 2
-    cx = (np.sin(b) - np.sin(a)) / 3
-    cy = (np.cos(a) - np.cos(b)) / 3
-    xx = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    yy = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
-    xy = (np.sin(b)**2 - np.sin(a)**2) / 8
+    cy = (np.sin(b) - np.sin(a)) / 3
+    cz = (np.cos(a) - np.cos(b)) / 3
+    yy = ((b - a) / 2 + (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    zz = ((b - a) / 2 - (np.sin(2*b) - np.sin(2*a)) / 4) / 4
+    yz = (np.sin(b)**2 - np.sin(a)**2) / 8
 
     volume = R2[:, :, None] * area
 
     first = np.empty(volume.shape + (3,))
-    first[..., 0] = R3[:, :, None] * cx
+    first[..., 0] = XR2[:, :, None] * area
     first[..., 1] = R3[:, :, None] * cy
-    first[..., 2] = ZR2[:, :, None] * area
+    first[..., 2] = R3[:, :, None] * cz
 
     inertia = np.zeros(volume.shape + (3, 3))
 
-    inertia[..., 0, 0] = (
-        R4[:, :, None] * yy
-        + Z2R2[:, :, None] * area
-    )
+    inertia[..., 0, 0] = R4[:, :, None] * (yy + zz)
     inertia[..., 1, 1] = (
-        R4[:, :, None] * xx
-        + Z2R2[:, :, None] * area
+        R4[:, :, None] * zz
+        + X2R2[:, :, None] * area
     )
-    inertia[..., 2, 2] = R4[:, :, None] * (xx + yy)
-    inertia[..., 0, 1] = inertia[..., 1, 0] = -R4[:, :, None] * xy
-    inertia[..., 0, 2] = inertia[..., 2, 0] = -ZR3[:, :, None] * cx
-    inertia[..., 1, 2] = inertia[..., 2, 1] = -ZR3[:, :, None] * cy
+    inertia[..., 2, 2] = (
+        R4[:, :, None] * yy
+        + X2R2[:, :, None] * area
+    )
+    inertia[..., 0, 1] = inertia[..., 1, 0] = -XR3[:, :, None] * cy
+    inertia[..., 0, 2] = inertia[..., 2, 0] = -XR3[:, :, None] * cz
+    inertia[..., 1, 2] = inertia[..., 2, 1] = -R4[:, :, None] * yz
 
     volume = volume.reshape(-1)
     first = first.reshape(-1, 3)
@@ -606,8 +607,8 @@ def build_geometry(cfg):
     # Each tank drains from the aft end of its internal volume, on the body axis.
     outlets = {
         f"{name}_outlet": {
-            "position_body": [0.0, 0.0, dry_station - (containers[name][0] + containers[name][1])],
-            "direction_body": [0.0, 0.0, -1.0],
+            "position_body": [dry_station - (containers[name][0] + containers[name][1]), 0.0, 0.0],
+            "direction_body": [-1.0, 0.0, 0.0],
         }
         for name in ("oxidizer_tank", "fuel_tank")
     }
@@ -615,11 +616,11 @@ def build_geometry(cfg):
     ports = {
         "nozzle_exit": {
             "position_body": [
-                0.0,
-                0.0,
                 dry_station - float(engine_edges[-1]),
+                0.0,
+                0.0,
             ],
-            "direction_body": [0.0, 0.0, -1.0],
+            "direction_body": [-1.0, 0.0, 0.0],
             "area": CONFIG.THROAT_AREA * CONFIG.EXPANSION_RATIO,
         },
         **outlets,
@@ -646,14 +647,14 @@ def build_surface(cfg, length, dry_station):
     nose_stations = np.linspace(0, nose_length, 33)[1:]
     stations = np.r_[nose_stations, tail_start, length]
     radii = np.r_[nose_radius(nose_stations, nose_length, radius), radius, aft_radius]
-    vertices = [[0., 0., dry_station]]
+    vertices = [[dry_station, 0., 0.]]
     faces = []
     groups = {}
     group_names = ["nosecone"] * len(nose_stations) + ["body", "boattail"]
     previous = None
     for name, station, ring_radius in zip(group_names, stations, radii):
         ring = len(vertices) + np.arange(len(circle))
-        vertices.extend(np.column_stack((ring_radius * circle, np.full(len(ring), dry_station - station))))
+        vertices.extend(np.column_stack((np.full(len(ring), dry_station - station), ring_radius * circle)))
         first_face = len(faces)
         if previous is None:
             faces.extend((0, a, b) for a, b in zip(ring, np.roll(ring, -1)))
@@ -679,13 +680,13 @@ def build_surface(cfg, length, dry_station):
     # root leading edge. The root follows the local outer radius.
     root_radii = np.interp([fore, aft], [tail_start, length], [radius, aft_radius])
     radial = np.r_[root_radii, np.repeat(root_radii[0] + span, 2)]
-    z = dry_station - s
+    x = dry_station - s
     for i, angle in enumerate(np.linspace(0, 2 * np.pi, count, endpoint=False)):
         start = len(vertices)
         for side in (-0.5, 0.5):
             offset = side * thickness
-            x = radial * np.cos(angle) - offset * np.sin(angle)
-            y = radial * np.sin(angle) + offset * np.cos(angle)
+            y = radial * np.cos(angle) - offset * np.sin(angle)
+            z = radial * np.sin(angle) + offset * np.cos(angle)
             vertices.extend(np.column_stack((x, y, z)))
         # Two broad faces and three exposed edges. The mounting face is open.
         local = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)]
@@ -697,8 +698,8 @@ def build_surface(cfg, length, dry_station):
     features = {
         "airframe/length": length,
         "airframe/diameter": 2 * radius,
-        "airframe/nose_tip_position_body": [0.0, 0.0, dry_station],
-        "airframe/axis_body": [0.0, 0.0, 1.0],
+        "airframe/nose_tip_position_body": [dry_station, 0.0, 0.0],
+        "airframe/axis_body": [1.0, 0.0, 0.0],
         "nosecone/profile": nose["profile"],
         "nosecone/length": nose_length,
         "boattail/length": length - tail_start,
@@ -757,7 +758,7 @@ def write_map(
 
         file.attrs["reference_frame"] = "body"
         file.attrs["reference_origin"] = "dry_center_of_gravity"
-        file.attrs["axis_convention"] = "+Z toward nose, right-handed XYZ"
+        file.attrs["axis_convention"] = "+X toward nose, right-handed XYZ"
         file.attrs["position_units"] = "m"
         file.attrs["dry_inertia_reference"] = "dry CG, body axes"
         file.attrs["source_config"] = source.name
@@ -783,7 +784,7 @@ def write_map(
         geometry.attrs["provenance"] = source.name + ", analytical exterior"
         geometry.attrs["approximation"] = (
             "Sharp ideal nose (32 profile segments), 64-sided rings, open aft rim. "
-            "Uncanted rectangular-thickness fixed fins, equally spaced from +X, open roots. "
+            "Uncanted rectangular-thickness fixed fins, equally spaced from +Y, open roots. "
             "Component surfaces are not joined at fin mounts. Canards omitted."
         )
         geometry.attrs["winding"] = "counterclockwise from outside"
@@ -793,8 +794,8 @@ def write_map(
         for name, indices in groups.items():
             geometry.create_dataset(f"groups/{name}/face_indices", data=indices,
                                     dtype="i4", compression="gzip")
-        if not np.allclose(features["airframe/axis_body"], [0.0, 0.0, 1.0]):
-            raise ValueError("The body frame must have +Z toward the nose")
+        if not np.allclose(features["airframe/axis_body"], [1.0, 0.0, 0.0]):
+            raise ValueError("The body frame must have +X toward the nose")
         for path, value in features.items():
             units = FEATURE_UNITS[path]
             dataset = geometry.create_dataset(f"features/{path}", data=value)
