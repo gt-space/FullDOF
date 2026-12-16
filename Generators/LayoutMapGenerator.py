@@ -26,9 +26,10 @@ COMPOSITE_DENSITIES = {"carbon_fiber": 1550.0}
 GAUSS_POINTS, GAUSS_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
 
-# ---- Required Geometry Features ---- #
-# Every layout source must supply these, whatever it reads. None marks a text value.
-REQUIRED_FEATURES = {
+# ---- Geometry Features ---- #
+# Measurements for consumers that need more than the mesh, with their units. A layout only holds
+# the ones its vehicle has, and each consumer checks for those it needs. None marks a text value.
+FEATURE_UNITS = {
     "airframe/length": "m",
     "airframe/diameter": "m",
     "airframe/nose_tip_position_body": "m",
@@ -792,13 +793,11 @@ def write_map(
         for name, indices in groups.items():
             geometry.create_dataset(f"groups/{name}/face_indices", data=indices,
                                     dtype="i4", compression="gzip")
-        missing = sorted(set(REQUIRED_FEATURES) - set(features))
-        if missing:
-            raise ValueError(f"Layout source is missing required features: {missing}")
-        for path, units in REQUIRED_FEATURES.items():
-            dataset = geometry.create_dataset(f"features/{path}", data=features[path])
+        for path, value in features.items():
+            units = FEATURE_UNITS[path]
+            dataset = geometry.create_dataset(f"features/{path}", data=value)
             if units is not None:
-                if not np.all(np.isfinite(features[path])):
+                if not np.all(np.isfinite(value)):
                     raise ValueError(f"Invalid feature {path}")
                 dataset.attrs["units"] = units
 

@@ -13,9 +13,9 @@
 
 Root attributes identify the frame, origin, axis convention, position units and source configuration. Geometry attributes record provenance, approximation, winding and index base. Triangle vertices run counterclockwise as seen from outside. A surface can have several components and open boundaries. Volume calculations require a closed, consistently oriented boundary.
 
-### Required features
+### Features
 
-Every source supplies these under `geometry/features`. They are measured by the source, because measuring them from the mesh would also pick up details such as rail buttons. `REQUIRED_FEATURES` in the generator lists them, and the writer rejects a layout that lacks any. Stations are distances aft of the nose tip.
+Features are named measurements under `geometry/features`, for consumers that need more than the mesh. They are measured by the source, because measuring them from the mesh would also pick up details such as rail buttons. A layout holds the ones its vehicle has, and each consumer checks for those it needs. The airframe aerodynamics need all of these except `fins/cant_angle`. Stations are distances aft of the nose tip along `airframe/axis_body`, which can point in any direction in the body frame.
 
 | Feature | Units | Meaning |
 | --- | --- | --- |

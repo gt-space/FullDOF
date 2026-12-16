@@ -16,7 +16,6 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import fullplot as fplt
 import h5py
 import numpy as np
 from scipy.constants import inch
@@ -65,8 +64,11 @@ LAYOUT_VALUES = (
 # ---- Layout ---- #
 def read_layout():
     """Layout values by path, and the same vehicle in the deck's variables and inches."""
-    file = fplt.open(LAYOUT)
-    values = {path: file.read(path) for path in LAYOUT_VALUES}
+    with h5py.File(LAYOUT, "r") as file:
+        missing = [path for path in LAYOUT_VALUES if path not in file]
+        if missing:
+            raise ValueError(f"The deck describes a finned rocket, and the layout has no {', '.join(missing)}")
+        values = {path: file[path][()] for path in LAYOUT_VALUES}
 
     airframe, nosecone, boattail, fins = (
         {path.rsplit("/", 1)[1]: value for path, value in values.items() if f"/{group}/" in path}

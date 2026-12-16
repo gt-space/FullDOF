@@ -49,6 +49,7 @@ DYNAMIC_PRESSURE <<= 0.5 * AMBIENT_DENSITY * AIRSPEED**2
 VehicleFreestream = Freestream(
     "Vehicle Freestream",
     Vehicle,
+    body_axis=BODY_AXIS,
     velocity_body=AIR_RELATIVE_VELOCITY_BODY,
     airspeed=AIRSPEED,
     speed_of_sound=AMBIENT_SPEED_OF_SOUND,

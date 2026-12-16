@@ -13,6 +13,7 @@ class Freestream(Component):
         self,
         name: str,
         network: Network,
+        body_axis: State,
         velocity_body: StateArray,
         airspeed: State,
         speed_of_sound: State,
@@ -38,4 +39,9 @@ class Freestream(Component):
 
         self.angle_of_attack.value = np.arctan2(vy, vz)
         self.sideslip_angle.value = np.arctan2(vx, np.hypot(vy, vz))
-        self.total_angle_of_attack.value = np.arctan2(np.hypot(vx, vy), vz)
+
+        # Angle from the body axis, whichever way that points in the body frame
+        axis = self.body_axis.value
+        along = vx * axis[0] + vy * axis[1] + vz * axis[2]
+        across = np.linalg.norm(np.array([vx, vy, vz]) - along * axis)
+        self.total_angle_of_attack.value = np.arctan2(across, along)
