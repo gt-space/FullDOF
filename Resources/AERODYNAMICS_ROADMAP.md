@@ -54,7 +54,7 @@ Do not tabulate normal force or center of pressure against angle of attack inste
 
 ## Later
 
-- Structural loads, from the tracked `AIRFRAME_LOADS_BODY` at `AIRFRAME_STATIONS_BODY`. These also need the dry mass distribution in the layout map.
+- Structural loads, from the tracked `AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY` at `STATIONS_BODY` in `Aerodynamics.py`. These also need the dry mass distribution in the layout map.
 - Skin friction correction for altitude.
 - Canard control Sequence.
 - Rail constraint and landing detection.

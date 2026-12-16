@@ -162,12 +162,8 @@ ANGLE_OF_ATTACK = State()
 SIDESLIP_ANGLE = State()
 TOTAL_ANGLE_OF_ATTACK = State()
 
-# ---- Airframe Stations and Load at Each, shape (stations, 3) [m, N] ---- #
-AIRFRAME_STATIONS_BODY = State(
-    LAYOUT_MAP.read("geometry/features/airframe/nose_tip_position_body")
-    - np.outer(AERODYNAMICS_MAP.read("airframe/axes/station"), LAYOUT_MAP.read("geometry/features/airframe/axis_body"))
-)
-AIRFRAME_LOADS_BODY = State()
+# ---- Aerodynamic Force at Each Airframe Station: Body Frame, shape (stations, 3) [N] ---- #
+AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY = State()
 
 # ---- Aerodynamic Loads: Body Frame, Moment About Dry CG [N, N*m] ---- #
 AERODYNAMIC_FORCE_BODY = StateArray([State() for _ in range(3)])
@@ -344,7 +340,7 @@ Vehicle.track("Dynamic Pressure [psia]", DYNAMIC_PRESSURE / psi)
 Vehicle.track("Mach Number", MACH_NUMBER)
 Vehicle.track("Aerodynamic Force Body [N]", AERODYNAMIC_FORCE_BODY)
 Vehicle.track("Aerodynamic Moment Body [N*m]", AERODYNAMIC_MOMENT_BODY)
-Vehicle.track("Airframe Loads Body [N]", AIRFRAME_LOADS_BODY)
+Vehicle.track("Aerodynamic Load Distributions Body [N]", AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY)
 Vehicle.track("Center of Pressure Body [m]", CENTER_OF_PRESSURE_BODY)
 Vehicle.track("Static Margin [cal]", STATIC_MARGIN)
 

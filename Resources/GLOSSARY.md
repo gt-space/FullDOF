@@ -60,8 +60,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | `TOTAL_ANGLE_OF_ATTACK` | State | Total off-axis flow angle [rad]. | Total AoA [deg] |
 | `AERODYNAMIC_FORCE_BODY` | StateArray | Aerodynamic force in body axes [N]. | Aerodynamic Force Body [N] |
 | `AERODYNAMIC_MOMENT_BODY` | StateArray | Aerodynamic moment about dry CG [N·m]. | Aerodynamic Moment Body [N*m] |
-| `AIRFRAME_STATIONS_BODY` | State | Stations along the body axis where the airframe load is computed, relative to dry CG [m]. Constant, shape (stations, 3). | — |
-| `AIRFRAME_LOADS_BODY` | State | Aerodynamic force at each station in body axes [N], shape (stations, 3). | Airframe Loads Body [N] |
+| `AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY` | State | Aerodynamic force at each airframe station in body axes [N], shape (stations, 3). | Aerodynamic Load Distributions Body [N] |
 | `CENTER_OF_PRESSURE_BODY` | StateArray | Small-angle center of pressure relative to dry CG [m]. | Center of Pressure Body [m] |
 | `STATIC_MARGIN` | State | Distance from the center of pressure forward to the wet CG, in body diameters. Positive is stable. | Static Margin [cal] |
 
@@ -165,7 +164,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Aerodynamics/MachTable.py | MachTable / NormalSlope, AxialCoefficient | Interpolates each station's coefficient at the current Mach number. |
 | Aerodynamics/NormalForce.py | NormalForce / AirframeNormalForce | Computes the sideways force at each station. |
 | Aerodynamics/AxialForce.py | AxialForce / AirframeAxialForce | Computes the drag at each station. |
-| Aerodynamics/Resultant.py | Resultant / AirframeResultant | Sums point loads into a force and a moment about dry CG. |
+| Aerodynamics/Aerodynamics.py | STATIONS_BODY | Constant position of each airframe station relative to dry CG [m], shape (stations, 3). |
 | Aerodynamics/Aerodynamics.py | Airstream quantities | Connects airspeed, dynamic pressure, flow angles, Mach number and static margin. |
 | Layout/FluidDistribution.py | FluidDistribution, load_geometry, prepare_direction | Loads tank cells, prepares settling-direction geometry and computes liquid distribution. |
 | Layout/Layout.py | COPVFluidDistribution, OxFluidDistribution, FuelFluidDistribution, VehicleInertia | Instantiates container distributions and aggregate mass properties. |

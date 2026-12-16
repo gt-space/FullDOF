@@ -1,4 +1,8 @@
-from fullflow import Map
+import numpy as np
+from fullflow import (
+    Map,
+    State,
+)
 
 import CONFIGURATION as CONFIG
 from Vehicle import (
@@ -17,8 +21,7 @@ from Vehicle import (
     ANGLE_OF_ATTACK,
     SIDESLIP_ANGLE,
     TOTAL_ANGLE_OF_ATTACK,
-    AIRFRAME_STATIONS_BODY,
-    AIRFRAME_LOADS_BODY,
+    AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY,
     AERODYNAMIC_FORCE_BODY,
     AERODYNAMIC_MOMENT_BODY,
     CENTER_OF_PRESSURE_BODY,
@@ -29,7 +32,6 @@ from .StationAirflow import StationAirflow
 from .MachTable import MachTable
 from .NormalForce import NormalForce
 from .AxialForce import AxialForce
-from .Resultant import Resultant
 
 
 # ---- Constants ---- #
@@ -38,6 +40,12 @@ REFERENCE_AREA = AERODYNAMICS_MAP.read("reference/area")
 REFERENCE_DIAMETER = AERODYNAMICS_MAP.read("reference/diameter")
 MAXIMUM_ANGLE = AERODYNAMICS_MAP.read("reference/maximum_angle_of_attack")
 MACH_TABLE = AERODYNAMICS_MAP.read("airframe/axes/mach")
+
+# Position of each station relative to dry CG, shape (stations, 3) [m]
+STATIONS_BODY = State(
+    LAYOUT_MAP.read("geometry/features/airframe/nose_tip_position_body")
+    - np.outer(AERODYNAMICS_MAP.read("airframe/axes/station"), BODY_AXIS)
+)
 
 
 # ---- Freestream Conditions ---- #
@@ -64,7 +72,7 @@ VehicleFreestream = Freestream(
 AirframeAirflow = StationAirflow(
     "Airframe Airflow",
     Vehicle,
-    station_position=AIRFRAME_STATIONS_BODY,
+    station_position=STATIONS_BODY,
     body_axis=BODY_AXIS,
     velocity_body=AIR_RELATIVE_VELOCITY_BODY,
     angular_velocity=ANGULAR_VELOCITY,
@@ -127,20 +135,14 @@ AirframeAxialForce = AxialForce(
     angle_of_attack=TOTAL_ANGLE_OF_ATTACK,
 )
 
-AIRFRAME_LOADS_BODY <<= AirframeNormalForce.force + AirframeAxialForce.force
+AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY <<= AirframeNormalForce.force + AirframeAxialForce.force
 
 
 # ---- Total Force and Moment About Dry CG ---- #
-AirframeResultant = Resultant(
-    "Airframe Resultant",
-    Vehicle,
-    position=AIRFRAME_STATIONS_BODY,
-    load=AIRFRAME_LOADS_BODY,
-    force=AERODYNAMIC_FORCE_BODY,
-    moment=AERODYNAMIC_MOMENT_BODY,
-)
+AERODYNAMIC_FORCE_BODY <<= AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY.sum(axis=0)
+AERODYNAMIC_MOMENT_BODY <<= STATIONS_BODY.cross(AERODYNAMIC_LOAD_DISTRIBUTIONS_BODY).sum(axis=0)
 
 
 # ---- Static Stability (small angle of attack) ---- #
-CENTER_OF_PRESSURE_BODY <<= AIRFRAME_STATIONS_BODY.T @ NormalSlope.output / NormalSlope.output.sum()
+CENTER_OF_PRESSURE_BODY <<= STATIONS_BODY.T @ NormalSlope.output / NormalSlope.output.sum()
 STATIC_MARGIN <<= (CG_WET_BODY - CENTER_OF_PRESSURE_BODY).dot(BODY_AXIS) / REFERENCE_DIAMETER
