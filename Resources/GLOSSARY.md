@@ -155,7 +155,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Vehicle.py | EARTH_RATE_LAUNCH | Shared constant NumPy vector [rad/s], initialized in place by Earth.py before Dynamics is loaded. Zero when `CONFIG.EARTH_ROTATION` is False; not tracked. |
 | Environment/Gravity.py | Gravity | Evaluates effective gravity vector using J2 and centrifugal acceleration. |
 | Environment/Atmosphere.py | Atmosphere | Interpolates pressure, temperature, density and speed of sound at altitude, latitude and longitude. |
-| Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and initial rail-aligned quaternion. |
+| Dynamics/Frames.py | quaternion_to_rotation_matrix, quaternion_from_rail | Attitude rotation and the initial quaternion that points the layout's body axis up the rail. |
 | Dynamics/Coriolis.py | Coriolis / VehicleCoriolis | Evaluates Coriolis force and moment about dry CG from Earth rotation, relative momentum and rigid-body motion. Outputs `force` and `moment` are local StateArrays, not tracked. |
 | Dynamics/Kinetics.py | Kinetics / VehicleMomentum | Converts momentum and mass properties into velocities; provides momentum dynamics. |
 | Dynamics/Kinematics.py | Kinematics / VehicleKinematics | Provides position and quaternion dynamics from velocities. |

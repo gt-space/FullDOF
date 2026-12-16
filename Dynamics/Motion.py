@@ -64,6 +64,7 @@ if not np.isclose(np.linalg.norm(CONFIG.NOZZLE_DIRECTION_BODY), 1.0):
 QUATERNION.value = quaternion_from_rail(
     CONFIG.RAIL_INCLINATION,
     CONFIG.RAIL_HEADING,
+    body_axis=LAYOUT_MAP.read("geometry/features/airframe/axis_body"),
 )
 
 ROTATION_BODY_TO_LAUNCH <<= lambda: (
