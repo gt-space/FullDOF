@@ -177,12 +177,17 @@ INERTIA_ABOUT_DRY_CG = State()
 INERTIA_ABOUT_WET_CG = State()
 
 # ---- Liquid Settling: Body Frame ---- #
-# FIXME(saaketh, 2027-01-10): Revisit liquid settling direction.
-LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.LIQUID_SETTLING_DIRECTION_BODY])
+# TODO(saaketh, 2027-02-01, !low): Replace with a per-tank dynamic slosh model.
+LIQUID_SETTLING_DIRECTION_BODY = StateArray([State(v) for v in (0.0, 0.0, -1.0)])
 
 # ---- Liquid Surface Offsets [m] ---- #
-OX_TANK_SURFACE_OFFSET = State() # FIXME(saaketh): Revisit surface offset.
-FUEL_TANK_SURFACE_OFFSET = State() # FIXME(saaketh): Revisit surface offset.
+OX_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit when editing settling direction/slosh.
+FUEL_TANK_SURFACE_OFFSET = State() # TODO(saaketh): Revisit when editing settling direction/slosh.
+
+
+# ---- Head Pressure [Pa] ---- #
+OX_HEAD_PRESSURE = State()
+FUEL_HEAD_PRESSURE = State()
 
 
 # ============================================================================

@@ -11,10 +11,6 @@ ANGULAR_MOMENTUM_DRY_BODY   = [0.0, 0.0, 0.0]
 NOZZLE_DIRECTION_BODY   = [0.0, 0.0, 1.0]
 
 
-# ---- Liquid Settling ---- #
-LIQUID_SETTLING_DIRECTION_BODY = [0.0, 0.0, -1.0]
-
-
 # ---- Earth Rotation ---- #
 EARTH_ROTATION          = True
 

@@ -1,3 +1,4 @@
+import numpy as np
 from scipy.constants import (
     psi,
 )
@@ -5,6 +6,8 @@ from pathlib import Path
 
 import fullplot as fplt
 from thermoprop import Fluid, Propellant, Reactants, Equilibrium
+
+from .MapData import write_map
 
 import CONFIGURATION as CONFIG
 
@@ -102,7 +105,8 @@ def PressurantProperties(pressure, temperature):
         "internal_energy": gas.internal_energy,
         "gas_constant": gas.gas_constant,
         "specific_heat_ratio": gas.specific_heat_ratio,
-        "gamma": gas.gamma,
+        "specific_heat_cp": gas.specific_heat_cp,
+        "thermal_expansion_coefficient": gas.thermal_expansion_coefficient,
     }
 
 
@@ -118,15 +122,25 @@ def FuelProperties(pressure, temperature):
 
 # ---- Generate Selected Maps ---- #
 def GenerateMap(group, axes, outputs, evaluate):
+    """Evaluate the full grid in memory, then write the group in one shot."""
     print(f"Generating {FILENAME}/{group}...", flush=True)
-    fplt.generate_map(
+
+    shape = tuple(len(axis.values) for axis in axes)
+    data = {name: np.empty(shape) for name in outputs}
+
+    for index in np.ndindex(shape):
+        inputs = {axis.name: float(axis.values[i]) for axis, i in zip(axes, index)}
+        values = evaluate(**inputs)
+
+        for name in outputs:
+            data[name][index] = float(values[name])
+
+    write_map(
         FILENAME,
-        group=group,
-        axes=axes,
-        outputs=outputs,
-        evaluate=evaluate,
-        overwrite=True,
-        raise_errors=True,
+        group,
+        axes=[(axis.name, axis.values, axis.units, axis.spacing) for axis in axes],
+        outputs=data,
+        metadata={},
     )
 
 
@@ -185,7 +199,8 @@ def generate():
                 fplt.Axis.log("pressure", start=PRESSURANT_PRESSURE_MIN, stop=PRESSURANT_PRESSURE_MAX, count=PRESSURANT_PRESSURE_POINTS, units="Pa"),
                 fplt.Axis.linear("temperature", start=PRESSURANT_TEMPERATURE_MIN, stop=PRESSURANT_TEMPERATURE_MAX, count=PRESSURANT_TEMPERATURE_POINTS, units="K"),
             ],
-            outputs=["density", "enthalpy", "internal_energy", "gas_constant", "specific_heat_ratio", "gamma"],
+            outputs=["density", "enthalpy", "internal_energy", "gas_constant", "specific_heat_ratio",
+                     "specific_heat_cp", "thermal_expansion_coefficient"],
             evaluate=PressurantProperties,
         )
 
