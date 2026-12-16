@@ -207,4 +207,4 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code;
 | Generators/AtmosphereMapGenerator.py | Fixed-time atmosphere property grid indexed by altitude, latitude and longitude. |
 | Generators/MapData.py | Temporary HDF5 rectangular-grid writer used only by generators. |
 
-The environment implementation status and planned changes are described in [ENVIRONMENT_ROADMAP.md](ENVIRONMENT_ROADMAP.md). This glossary is a reference, not a replacement for the source; update it when symbols or track names change.
+Remaining aerodynamics work and the layout map format are described in [AERODYNAMICS_ROADMAP.md](AERODYNAMICS_ROADMAP.md). This glossary is a reference, not a replacement for the source; update it when symbols or track names change.

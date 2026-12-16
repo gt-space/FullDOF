@@ -793,6 +793,8 @@ def write_map(
         for name, indices in groups.items():
             geometry.create_dataset(f"groups/{name}/face_indices", data=indices,
                                     dtype="i4", compression="gzip")
+        if not np.allclose(features["airframe/axis_body"], [0.0, 0.0, 1.0]):
+            raise ValueError("The body frame must have +Z toward the nose")
         for path, value in features.items():
             units = FEATURE_UNITS[path]
             dataset = geometry.create_dataset(f"features/{path}", data=value)
