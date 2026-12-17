@@ -6,16 +6,16 @@ Run a nominal flight with `python Flight.py` or a dispersion campaign with `pyth
 
 Monte Carlo should be a separate sampling and execution layer, not a second vehicle model. Adding an uncertainty should normally require only an entry in `CONFIGURATION/MONTE_CARLO.py`. Expose an independent input as a writable State only if it is not already adjustable.
 
-Step 1 (distributions and perturbations) is implemented. Campaign configuration, case sampling and execution remain planned.
+Steps 1–3 (distributions and perturbations, campaign configuration, and case sampling) are implemented. Campaign execution remains planned.
 
-Don't keep a Tests folder on unittests in the repo.
+Keep unit tests outside the repository; run focused checks locally.
 
 ## Design rules
 
 - Keep the physical components independent of Monte Carlo. No stochastic versions of the vehicle, engine, tanks, dynamics or aerodynamic components.
 - Keep nominal values in their existing configuration files and nominal maps in HDF5. Do not edit configuration files or source maps during a campaign.
 - Use existing writable FullFlow State and StateArray references, including existing component input attributes. Do not introduce a separate parameter registry or a second set of states for uncertain inputs.
-- If a configurable input is a Python constant embedded in an evaluated expression, make it a State in the subsystem that owns it. Use the same State wherever that quantity is needed. Do not add Monte Carlo imports to the subsystem.
+- Prefer defining shared perturbable inputs as States in `Vehicle.py`, so the Monte Carlo configuration imports from Vehicle rather than physical subsystem modules. Use the same State in all dependent expressions; do not add Monte Carlo imports to the subsystem.
 - Sample independent physical inputs, not their calculated consequences. Preserve mass, geometry, fluid-property, force and moment relationships.
 - A perturbation is applied to a nominal value once per case unless it explicitly describes a time-varying process.
 - Do not generate random values inside a component's residual evaluation or `evaluate_states()`.
@@ -64,27 +64,17 @@ Use a single Monte Carlo configuration file initially. Split it by subsystem onl
 
 The configuration file is the user-facing definition of a dispersion campaign. It contains campaign settings, uncertainty targets and distributions. The uncertainty keys are unique names for storing samples, outputs and replaying cases; they are not a separate parameter registry.
 
-Example intended interface (illustrative uncertainty magnitudes only, not validated Elytra tolerances):
+Current configuration (illustrative uncertainty magnitudes only, not validated Elytra tolerances):
 
 ```python
 from Vehicle import (
-    OX_TANK_LIQUID_VOLUME,
-    OX_TANK_LIQUID_TEMPERATURE,
-    FUEL_TANK_LIQUID_TEMPERATURE,
+    ETA_CSTAR,
+    ETA_CF,
 )
 
-from Aerodynamics.Aerodynamics import (
-    AxialCoefficient,
-    NormalSlope,
-)
-
-from MonteCarlo.Distributions import (
-    Normal,
-    Uniform,
-    Factor,
+from MonteCarlo import (
     Offset,
-    Absolute,
-    Choice,
+    Uniform,
 )
 
 
@@ -100,36 +90,14 @@ STATISTICS  = True
 
 # ---- Uncertainties ---- #
 
+# Illustrative uncertainty ranges in efficiency (absolute percentage points).
 UNCERTAINTIES = {
-
-    "Ox Fill Volume": Factor(
-        OX_TANK_LIQUID_VOLUME,
-        Uniform(0.99, 1.01),
-    ),
-
-    "Ox Temperature": Offset(
-        OX_TANK_LIQUID_TEMPERATURE,
-        Normal(0.0, 1.0),
-    ),
-
-    "Fuel Temperature": Offset(
-        FUEL_TANK_LIQUID_TEMPERATURE,
-        Normal(0.0, 2.0),
-    ),
-
-    "Axial Coefficient": Factor(
-        AxialCoefficient.table,
-        Uniform(0.95, 1.05),
-    ),
-
-    "Normal Force Slope": Factor(
-        NormalSlope.table,
-        Uniform(0.95, 1.05),
-    ),
+    "Cstar Efficiency": Offset(ETA_CSTAR, Uniform(-0.01, 0.01)),
+    "Cf Efficiency": Offset(ETA_CF, Uniform(-0.01, 0.01)),
 }
 ```
 
-The actual uncertainty magnitudes and physical bounds must come from appropriate data, tests or engineering estimates. The coefficient examples demonstrate referencing an input table directly; perturbations of related coefficients (including base-drag credit) must be physically consistent.
+The actual uncertainty magnitudes and physical bounds must come from appropriate data, tests or engineering estimates.
 
 `MONTE_CARLO.py` should be imported explicitly after the flight model is constructed. Do not wildcard-import it from `CONFIGURATION/__init__.py`. This avoids circular imports and leaves nominal flight execution independent of Monte Carlo.
 
@@ -140,13 +108,13 @@ FullFlow's `Component.setup()` converts numerical constructor inputs into States
 | Existing input | Approach |
 | --- | --- |
 | Writable State or StateArray | Reference it directly in the Monte Carlo configuration. |
-| Numerical component input wrapped by setup() | Reference the existing component attribute. |
-| Constant used in an import-time expression | Define a writable State in the owning subsystem and use it in the expression. |
+| Numerical component input wrapped by setup() | Prefer passing a shared Vehicle State to the component when exposing an input for dispersion. |
+| Constant used in an import-time expression | Define a writable State in `Vehicle.py` and use it in the expression. |
 | Map-derived input stored as a writable State | Modify the in-memory input, not the HDF5 map. |
 | Calculated expression or component output | Do not independently perturb it; vary the independent input instead. |
 | Geometry or topology change | Recompute affected geometry and dependent properties consistently; rebuild the model/map if necessary. |
 
-For example, a nominal configurable quantity used several times within one subsystem can be defined locally as `PARAMETER = State(CONFIG.PARAMETER)`. All dependent expressions then use that same State. No separate Parameters.py file or blanket uncertainty multiplier is required.
+For example, a nominal configurable quantity used several times within one subsystem can be defined in `Vehicle.py` as `PARAMETER = State(CONFIG.PARAMETER)`. All dependent expressions then use that same State. No separate Parameters.py file or blanket uncertainty multiplier is required.
 
 The existing axial and normal coefficient tables are States owned by their MachTable components, so a dispersion can operate on the tables themselves. The unconditional drag multiplier has been removed from the nominal aerodynamic model.
 
@@ -189,7 +157,7 @@ For array targets, a scalar factor applies to the entire nominal array; vector/a
 
 ## MonteCarlo/Sampler.py
 
-Read the uncertainty definitions and generate case dictionaries automatically. The first implementation uses `numpy.random.Generator`.
+The implemented `Sampler` reads the uncertainty definitions and generates case dictionaries using `numpy.random.Generator`. Each case receives a sequential ID and a separately recorded random seed. The same campaign seed and uncertainty definitions reproduce the same cases, independently of worker count. The sampler calls only `sample(rng)`; it never assigns State values. Duplicate target references are rejected at construction.
 
 ```python
 sampler = Sampler(
@@ -208,11 +176,8 @@ cases = [
         "case_id": 1,
         "seed": 12345,
         "samples": {
-            "Ox Fill Volume": 0.997,
-            "Ox Temperature": 0.34,
-            "Fuel Temperature": -1.17,
-            "Axial Coefficient": 1.023,
-            "Normal Force Slope": 0.981,
+            "Cstar Efficiency": 0.005,
+            "Cf Efficiency": -0.003,
         },
     },
     # ...
@@ -478,10 +443,10 @@ Never draw a new random value every time a nonlinear residual is evaluated. Reje
 
 ## Validation and implementation sequence
 
-1. **Complete.** Implemented `Distribution`, `Normal`, `Uniform`, `Choice`, `Perturbation`, `Factor`, `Offset` and `Absolute` in `MonteCarlo/Distributions.py`. The 15 unit tests in `Tests/test_distributions.py` passed against FullFlow 5.0.1 state-class source; testing with the fully installed package remains part of integration validation.
-2. **Next.** Implement the user-facing MONTE_CARLO.py configuration.
-3. Implement seeded case generation, unique IDs and validation in Sampler.py.
-4. Implement the sequential Runner, restore/apply/run loop and minimal Flight.py options.
+1. **Complete.** Implemented `Distribution`, `Normal`, `Uniform`, `Choice`, `Perturbation`, `Factor`, `Offset` and `Absolute` in `MonteCarlo/Distributions.py`. The 15 local unit tests passed against FullFlow 5.0.1 state-class source; testing with the fully installed package remains part of integration validation.
+2. **Complete.** Added `CONFIGURATION/MONTE_CARLO.py` with campaign settings and two illustrative perturbations. The efficiency States are defined in `Vehicle.py`.
+3. **Complete.** Implemented seeded case generation, sequential IDs, per-case seeds and duplicate-target rejection in `MonteCarlo/Sampler.py`. Local checks verified reproducibility, per-case replay, array and categorical samples, and unchanged State values.
+4. **Next.** Implement the sequential Runner, restore/apply/run loop and minimal Flight.py options.
 5. Implement Dispersion.py and small campaign execution.
 6. Add HDF5 result collection, reproducibility metadata, case replay and failure records.
 7. Validate with actual FullDOF flights:
