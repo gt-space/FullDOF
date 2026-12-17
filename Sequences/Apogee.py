@@ -28,30 +28,31 @@ def DetectApogee(t, altitude_rate, state):
     return state
 
 
-ApogeeSequence = Sequence(
-    "Apogee Sequence",
-    Vehicle,
-    target=APOGEE_STATE,
-    function=DetectApogee,
-    inputs=[ALTITUDE_RATE, APOGEE_STATE],
-    event=True,
-)
+if CONFIG.APOGEE:
+    ApogeeSequence = Sequence(
+        "Apogee Sequence",
+        Vehicle,
+        target=APOGEE_STATE,
+        function=DetectApogee,
+        inputs=[ALTITUDE_RATE, APOGEE_STATE],
+        event=True,
+    )
 
 
-ApogeeLine = fplt.Trace(
-    x=[0.0, CONFIG.T_FINAL],
-    y=[1.5, 1.5],
-    name="Apogee",
-    role="redline",
-)
+    ApogeeLine = fplt.Trace(
+        x=[0.0, CONFIG.T_FINAL],
+        y=[1.5, 1.5],
+        name="Apogee",
+        role="redline",
+    )
 
-ApogeeSensor = Sensor(
-    "Apogee Sensor", Vehicle,
-    reading=APOGEE_STATE,
-    conditions=ApogeeLine,
-)
+    ApogeeSensor = Sensor(
+        "Apogee Sensor", Vehicle,
+        reading=APOGEE_STATE,
+        conditions=ApogeeLine,
+    )
 
-ApogeeSequence.abort(
-    condition=(ApogeeSensor, "Apogee"),
-    message="Apogee reached",
-)
+    ApogeeSequence.abort(
+        condition=(ApogeeSensor, "Apogee"),
+        message="Apogee reached",
+    )
