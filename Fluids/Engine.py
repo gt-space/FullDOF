@@ -133,7 +133,10 @@ FuelManifold = Balance(
     ),
 )
 
-EFFECTIVE_THROAT_AREA = CONFIG.THROAT_AREA / CONFIG.ETA_CSTAR
+ETA_CSTAR = State(CONFIG.ETA_CSTAR)
+ETA_CF = State(CONFIG.ETA_CF)
+
+EFFECTIVE_THROAT_AREA = CONFIG.THROAT_AREA / ETA_CSTAR
 
 Nozzle = IsentropicNozzle(
     "Nozzle",
@@ -163,11 +166,11 @@ Chamber = Balance(
 # ---- Performance ---- #
 # The map's thrust coefficient is for matched exit pressure, so the pressure term is added here.
 THRUST_COEFFICIENT <<= COMBUSTION_STATE * (
-    CONFIG.ETA_CF * EngineProperties.thrust_coefficient
+    ETA_CF * EngineProperties.thrust_coefficient
     + (EngineProperties.exit_pressure - AMBIENT_PRESSURE) / CHAMBER_PRESSURE * CONFIG.EXPANSION_RATIO
 )
 
-CHARACTERISTIC_VELOCITY <<= COMBUSTION_STATE * CONFIG.ETA_CSTAR * EngineProperties.characteristic_velocity
+CHARACTERISTIC_VELOCITY <<= COMBUSTION_STATE * ETA_CSTAR * EngineProperties.characteristic_velocity
 
 THRUST <<= THRUST_COEFFICIENT * CHAMBER_PRESSURE * CONFIG.THROAT_AREA
 
