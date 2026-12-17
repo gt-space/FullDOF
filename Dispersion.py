@@ -62,4 +62,5 @@ if __name__ == "__main__":
         cases=sampler.sample(MC.SAMPLES),
         factory=create_runner,
         workers=MC.WORKERS,
+        statistics=MC.STATISTICS,
     )

@@ -237,7 +237,9 @@ Changing modeled initial conditions (for example liquid volume or temperature) m
 
 ### Parallel execution
 
-The implemented `Runner.run_parallel(cases, factory, workers=1)` uses `concurrent.futures.ProcessPoolExecutor` and an explicit `multiprocessing.get_context("spawn")` context. A module-level worker initializer calls the importable `create_runner(lock)` factory inside each process to resolve its local callbacks, solver, network, State references and snapshot. At `workers=1`, it invokes the sequential runner directly without starting a process pool. No callbacks bound to the parent network are transferred between processes.
+The implemented `Runner.run_parallel(cases, factory, workers=1, statistics=False)` uses `concurrent.futures.ProcessPoolExecutor` and an explicit `multiprocessing.get_context("spawn")` context. A module-level worker initializer calls the importable `create_runner(lock)` factory inside each process to resolve its local callbacks, solver, network, State references and snapshot. At `workers=1`, it invokes the sequential runner directly without starting a process pool. No callbacks bound to the parent network are transferred between processes.
+
+When statistics are enabled, the main process reports completed cases, percentage, elapsed time, estimated remaining time and per-case exceptions. Parallel results are processed with `as_completed` so a slow earlier case does not delay reporting later cases. Returned results remain in the original input order. The terminal line updates after each completed case; redirected output receives one line per update. An intentional apogee stop is not an exception.
 
 Submit only serializable numerical case dictionaries and stable uncertainty names to workers. Do not pickle or share live FullFlow networks or target States. Workers resolve each name against their local copy of the same uncertainty configuration.
 
@@ -320,10 +322,11 @@ if __name__ == "__main__":
         cases=sampler.sample(MC.SAMPLES),
         factory=create_runner,
         workers=MC.WORKERS,
+        statistics=MC.STATISTICS,
     )
 ```
 
-The implementation uses `MC.WORKERS` to select sequential or parallel execution and saves each completed solve to `MC.FILENAME`. The `STATISTICS` setting is reserved for campaign reporting. Native FullFlow exports are unchanged. Large campaigns and additional uncertainty types require further validation.
+The implementation uses `MC.WORKERS` to select sequential or parallel execution and saves each completed solve to `MC.FILENAME`. `MC.STATISTICS` controls campaign reporting; individual solver statistics remain disabled to avoid interleaved worker output. Native FullFlow exports are unchanged. Large campaigns and additional uncertainty types require further validation.
 
 ## Results and FullFlow exports
 
@@ -424,7 +427,7 @@ Never draw a new random value every time a nonlinear residual is evaluated. Reje
    - Nominal uncertainty States were restored and all six source map hashes remained unchanged.
    - All three Monte Carlo cases were stored in distinct FullFlow summary HDF5 groups with summary and diagnostic data.
    - Further initial-condition and mass-property validation is required when those independent uncertainty targets are introduced.
-8. **Complete.** Added the spawn-based process pool with worker-local initialization and locked native HDF5 saving. Local Linux spawn validation confirmed independent worker initialization, repeatable case samples, ordered results, failure isolation and shared-lock writes. Compared the three configured actual flights with `WORKERS=1` and `WORKERS=4` using FullFlow 5.0.1 and FullPlot 2.0.1: all three case groups were saved, apogee termination was confirmed, selected tracked summaries and final times matched within numerical tolerance, and source maps were unchanged. Native Windows and macOS execution remains to be tested.
+8. **Complete.** Added the spawn-based process pool with worker-local initialization and locked native HDF5 saving. Local Linux spawn validation confirmed independent worker initialization, repeatable case samples, ordered results, failure isolation and shared-lock writes. Compared the three configured actual flights with `WORKERS=1` and `WORKERS=4` using FullFlow 5.0.1 and FullPlot 2.0.1: all three case groups were saved, apogee termination was confirmed, selected tracked summaries and final times matched within numerical tolerance, and source maps were unchanged. Added optional campaign statistics, reporting cases as they finish, with no extra dependencies. Local tests confirmed completion-order reporting, ordered results, exception counts, silent mode and terminal formatting. The three configured parallel flights reported 0/3 through 3/3 with zero exceptions, saved all three groups, reached apogee and left the source maps unchanged. Native Windows and macOS execution remains to be tested.
 9. **Next.** Implement wind profiles and map generation/import.
 10. Extend physically consistent mass-property and aerodynamic uncertainties as model inputs become available.
 11. Add correlated and quasi-random sampling, sensitivity analysis and additional control, slosh, navigation and recovery uncertainty models.
