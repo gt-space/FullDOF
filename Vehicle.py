@@ -290,6 +290,8 @@ OX_INJECTOR_MASS_FLOW = State()
 FUEL_INJECTOR_MASS_FLOW = State()
 
 # ---- Engine Performance (delivered, including efficiencies) ---- #
+ETA_CSTAR = State(CONFIG.ETA_CSTAR)
+ETA_CF = State(CONFIG.ETA_CF)
 THRUST = State()
 THRUST_COEFFICIENT = State()
 CHARACTERISTIC_VELOCITY = State()
