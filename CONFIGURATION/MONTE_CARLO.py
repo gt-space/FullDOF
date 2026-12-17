@@ -11,10 +11,10 @@ from Vehicle import (
 
 # ---- Simulation Settings ---- #
 
-SAMPLES     = 1000
+SAMPLES     = 3
 WORKERS     = 4
 SEED        = 42
-HISTORY     = "summary"
+HISTORY     = "tracked"
 FILENAME    = "Dispersion"
 STATISTICS  = True
 
