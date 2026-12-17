@@ -6,7 +6,7 @@ Run a nominal flight with `python Flight.py` or a dispersion campaign with `pyth
 
 Monte Carlo should be a separate sampling and execution layer, not a second vehicle model. Adding an uncertainty should normally require only an entry in `CONFIGURATION/MONTE_CARLO.py`. Expose an independent input as a writable State only if it is not already adjustable.
 
-Steps 1–3 (distributions and perturbations, campaign configuration, and case sampling) are implemented. Campaign execution remains planned.
+Steps 1–4 and the Step 5 entry point are implemented: distributions, configuration, sampling, a sequential runner and `Dispersion.py`. Small real-flight campaign validation, persistent results and multiprocessing remain pending.
 
 Keep unit tests outside the repository; run focused checks locally.
 
@@ -25,6 +25,7 @@ Keep unit tests outside the repository; run focused checks locally.
 - Preserve reproducibility across different worker counts and completion orders.
 - Do not add new dependencies for the initial implementation. Use NumPy, SciPy, h5py and Python's standard library.
 - Follow FullFlow's simple, class-oriented design: short docstrings, small reusable base classes, and minimal boilerplate. Delegate validation and calculations to existing libraries; add explicit checks only for requirements specific to Monte Carlo.
+- Keep FullFlow solver calls visible in `Dispersion.py`. `Runner` is independent of FullFlow, Vehicle, Flight and CONFIGURATION and receives initialization, restoration and simulation callbacks.
 
 ## Directory structure
 
@@ -197,31 +198,17 @@ Do not silently discard failed, invalid or inconvenient samples. Record them and
 
 ## MonteCarlo/Runner.py
 
-The runner owns the simulation loop, restores the baseline, applies sampled inputs, invokes Flight.py and collects results.
+The implemented `Runner` owns the generic simulation loop and receives the uncertainty definitions and three callbacks:
 
-Conceptually, a sequential run is:
+| Callback | Responsibility |
+| --- | --- |
+| `initialize()` | Prepare and return a nominal snapshot. |
+| `restore(snapshot)` | Restore the nominal model before a case. |
+| `simulate()` | Execute the current perturbed model and return its result. |
 
-```python
-initial = Flight.initialize()
+The runner initializes once, restores before each case, applies its sampled inputs, and executes the simulation. It returns case dictionaries with the original ID, seed and samples, the simulation result and any exception message. An individual application or simulation exception does not terminate the other cases. A final restoration runs even if the campaign is interrupted. Initialization or restoration failures propagate instead of continuing from an invalid baseline.
 
-for case in cases:
-
-    Vehicle.restore(initial)
-
-    for name, sample in case["samples"].items():
-        uncertainties[name].apply(sample)
-
-    result = Flight.fly(
-        filename=None,
-        history="summary",
-        verbose=False,
-        statistics=False,
-    )
-
-    results.collect(case, result)
-```
-
-This is pseudocode for the proposed interface. The actual runner must isolate errors per case, validate inputs before solving, and save the result before restoring another case.
+The sequential runner collects results in memory; it does not import any FullDOF or FullFlow module or write HDF5 files. The solver's returned diagnostics and stop reasons are retained as-is; a returned result is not necessarily a successful flight. Persistent result writing and classification of termination reasons are deferred.
 
 ### Initialization and snapshot reuse
 
@@ -242,17 +229,17 @@ Keep the existing behavior of FullFlow; do not change its initialization API for
 For every worker:
 
 1. Construct the network and load maps once.
-2. Call Flight.initialize() once and retain the initialized nominal snapshot.
+2. Call the `initialize()` callback defined in Dispersion.py once and retain the initialized nominal snapshot.
 3. Restore that snapshot for every case.
 4. Apply the case's sampled values.
-5. Run Flight.fly(); FullFlow establishes consistent initial conditions and performs the transient.
+5. Run the `fly()` callback defined in Dispersion.py; FullFlow establishes consistent initial conditions and performs the transient.
 6. Save results and repeat.
 
 Changing modeled initial conditions (for example liquid volume or temperature) must be checked against the corresponding recomputed dependent quantities. Validate this using real FullDOF flights before relying on snapshot reuse in large campaigns.
 
 ### Parallel execution
 
-Use `concurrent.futures.ProcessPoolExecutor` with a worker initializer. Each process imports Flight.py, then the Monte Carlo configuration, and owns its own solver, network, State references and snapshot.
+Use `concurrent.futures.ProcessPoolExecutor` with a worker initializer. Each process loads the dispersion entry point and resolves its own local callbacks, solver, network, State references and snapshot. Do not pass callbacks bound to the parent network between processes.
 
 Submit only serializable numerical case dictionaries and stable uncertainty names to workers. Do not pickle or share live FullFlow networks or target States. Workers resolve each name against their local copy of the same uncertainty configuration.
 
@@ -262,81 +249,65 @@ Guard process creation with `if __name__ == "__main__":` for Windows/macOS spawn
 
 ## Flight.py
 
-Keep nominal flight execution unchanged. Only generalize execution options for the caller (history, group, filename and verbosity).
-
-```python
-def initialize(
-    verbose=CONFIG.VERBOSE,
-    statistics=CONFIG.STATISTICS,
-):
-
-    Solver.initialize(
-        verbose=verbose,
-        statistics=statistics,
-    )
-
-    return Vehicle.snapshot()
-
-
-def fly(
-    filename=CONFIG.FILENAME,
-    history="tracked",
-    group=None,
-    verbose=CONFIG.VERBOSE,
-    statistics=CONFIG.STATISTICS,
-):
-
-    return Solver.solve(
-        dt=CONFIG.DT,
-        t_final=CONFIG.T_FINAL,
-        filename=filename,
-        group=group,
-        verbose=verbose,
-        statistics=statistics,
-        history=history,
-    )
-
-
-if __name__ == "__main__":
-
-    initialize()
-    fly()
-```
+Nominal flight execution is unchanged. `Dispersion.py` imports the same `Solver` instance from Flight.py and uses the same Vehicle network, but defines its own initialization and simulation calls so the user can easily edit solver options without modifying the nominal flight interface.
 
 The same existing simulation configuration controls nominal time step and final time. Use the existing CONFIG.APOGEE setting and apogee redline rather than implementing separate flight termination in Monte Carlo. Do not add a separate DAE system or duplicate flight physics.
 
 ## Dispersion.py
 
-The root entry point should stay short and delegate all campaign work to the MonteCarlo package.
+The implemented root entry point keeps the FullFlow solver calls accessible and passes the callbacks to the generic runner. Map generation follows the existing Flight.py entry-point convention and runs before loading the model when the script is executed directly.
 
 ```python
+import CONFIGURATION as CONFIG
+from Generators.Generate import generate
+
+if __name__ == "__main__":
+    generate()
+
+from Flight import Solver
+from Vehicle import Vehicle
+
+from CONFIGURATION import MONTE_CARLO as MC
 from MonteCarlo import Sampler, Runner
+
+
+def initialize():
+
+    Solver.initialize(
+        verbose=False,
+        statistics=False,
+    )
+
+    return Vehicle.snapshot()
+
+
+def fly():
+
+    return Solver.solve(
+        dt=CONFIG.DT,
+        t_final=CONFIG.T_FINAL,
+        filename=None,
+        verbose=False,
+        statistics=False,
+        history=MC.HISTORY,
+    )
 
 
 if __name__ == "__main__":
 
-    import Flight
-    from CONFIGURATION import MONTE_CARLO as CONFIG
-
-    sampler = Sampler(
-        uncertainties=CONFIG.UNCERTAINTIES,
-        seed=CONFIG.SEED,
-    )
-
-    cases = sampler.sample(CONFIG.SAMPLES)
+    sampler = Sampler(MC.UNCERTAINTIES, MC.SEED)
 
     runner = Runner(
-        config_module=CONFIG.__name__,
-        workers=CONFIG.WORKERS,
-        filename=CONFIG.FILENAME,
-        history=CONFIG.HISTORY,
-        statistics=CONFIG.STATISTICS,
+        uncertainties=MC.UNCERTAINTIES,
+        initialize=initialize,
+        restore=Vehicle.restore,
+        simulate=fly,
     )
 
-    runner.run(cases)
+    results = runner.run(sampler.sample(MC.SAMPLES))
 ```
 
-Pass an importable configuration module name to the runner so subprocesses can resolve their own State references without transferring live objects. Public interfaces are proposed and can be refined during implementation. The parent should generate nominal maps if requested before importing Flight.
+The initial implementation is sequential; results exist only in memory. The campaign `WORKERS`, `FILENAME`, and `STATISTICS` settings are reserved for later multiprocessing, persistent results and campaign reporting. A real small campaign must be validated before relying on this entry point for large campaigns.
 
 ## MonteCarlo/Results.py
 
@@ -446,9 +417,9 @@ Never draw a new random value every time a nonlinear residual is evaluated. Reje
 1. **Complete.** Implemented `Distribution`, `Normal`, `Uniform`, `Choice`, `Perturbation`, `Factor`, `Offset` and `Absolute` in `MonteCarlo/Distributions.py`. The 15 local unit tests passed against FullFlow 5.0.1 state-class source; testing with the fully installed package remains part of integration validation.
 2. **Complete.** Added `CONFIGURATION/MONTE_CARLO.py` with campaign settings and two illustrative perturbations. The efficiency States are defined in `Vehicle.py`.
 3. **Complete.** Implemented seeded case generation, sequential IDs, per-case seeds and duplicate-target rejection in `MonteCarlo/Sampler.py`. Local checks verified reproducibility, per-case replay, array and categorical samples, and unchanged State values.
-4. **Next.** Implement the sequential Runner, restore/apply/run loop and minimal Flight.py options.
-5. Implement Dispersion.py and small campaign execution.
-6. Add HDF5 result collection, reproducibility metadata, case replay and failure records.
+4. **Complete.** Implemented the sequential callback-based Runner, with restoration and per-case exception isolation. FullFlow solver calls are exposed in Dispersion.py instead of changing Flight.py. Local isolated checks verified initialization, restoration, error handling and unchanged nominal inputs.
+5. **Entry point implemented; validation pending.** Dispersion.py imports the existing solver, generates maps if enabled, samples cases and executes the sequential runner. A small actual FullDOF flight campaign remains to be tested.
+6. **Next implementation.** Add HDF5 result collection, reproducibility metadata, case replay and failure records.
 7. Validate with actual FullDOF flights:
    - A zero-uncertainty campaign matches the ordinary nominal Flight.py result.
    - Repeated nominal cases are independent and restore all relevant initial conditions and sequence memory.
