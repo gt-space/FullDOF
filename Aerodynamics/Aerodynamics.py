@@ -156,7 +156,6 @@ AirframeAxialForce = AxialForce(
     coefficient=AxialCoefficient.output,
     power_on_credit=BaseDrag.power_on_credit,
     power_on=COMBUSTION_STATE,
-    drag_multiplier=CONFIG.DRAG_MULTIPLIER,
     maximum_angle=MAXIMUM_ANGLE,
     dynamic_pressure=DYNAMIC_PRESSURE,
     reference_area=REFERENCE_AREA,

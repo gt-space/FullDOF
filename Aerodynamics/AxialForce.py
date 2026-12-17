@@ -20,7 +20,6 @@ class AxialForce(Component):
         coefficient: State,
         power_on_credit: State,
         power_on: State,
-        drag_multiplier: State,
         maximum_angle: State,
         dynamic_pressure: State,
         reference_area: State,
@@ -42,7 +41,6 @@ class AxialForce(Component):
         magnitude = (
             self.dynamic_pressure.value
             * self.reference_area.value
-            * self.drag_multiplier.value
             * angle_factor
             * coefficient
         )

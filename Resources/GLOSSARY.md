@@ -201,7 +201,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code.
 |---|---|
 | CONFIGURATION/ENVIRONMENT.py | Launch location, date/time and rail geometry. |
 | CONFIGURATION/DYNAMICS.py | Earth rotation switch, initial position, momenta, nozzle direction, settling direction and support. |
-| CONFIGURATION/AERODYNAMICS.py | Surface finish and drag multiplier. |
+| CONFIGURATION/AERODYNAMICS.py | Surface finish. |
 | CONFIGURATION/FLUIDS.py | Fluid identities, initial thermodynamic conditions and fluid-system inputs. |
 | CONFIGURATION/ENGINE.py | Injector, chamber and nozzle inputs, nozzle chemistry model (`NFZ`) and efficiencies. |
 | CONFIGURATION/CONTROLS.py | Control settings. |

@@ -191,7 +191,6 @@ tanks:
     min_temperature: 120.0
     mass: 29.5
 aero:
-  drag_multiplier: 1.1
   q_cutoff_Pa: 0.01
   finish: 30um
   fins_on_boattail: true
@@ -213,7 +212,6 @@ canards:
   aero:
     cd0: 0.2
     oswald: 0.4
-    deflection_drag_multiplier: 2.0
 thermal:
   initial_temperature: 288.15
   material_overrides:
