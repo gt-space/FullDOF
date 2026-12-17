@@ -70,7 +70,7 @@ POSITION_ECI = StateArray([State() for _ in range(3)])
 LATITUDE = State(CONFIG.LATITUDE)
 LONGITUDE = State(CONFIG.LONGITUDE)
 ALTITUDE = State()
-ALTITUDE_RATE = State(0.0)
+ALTITUDE_RATE = State()
 TERRAIN_HEIGHT = State()
 HEIGHT_ABOVE_TERRAIN = State()
 

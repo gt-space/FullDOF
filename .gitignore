@@ -1,3 +1,19 @@
+# ---- Generated Files ---- #
+*.h5
+*.hdf5
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.json
+
+
+# ---- Maps and Resources Exceptions ---- #
+!**/[Mm]aps/**
+!**/[Rr]esources/**
+
+
+# ---- Python and Local Files ---- #
 .venv/
 __pycache__/
 *.pyc
@@ -13,23 +29,18 @@ build/
 .ruff_cache/
 .mypy_cache/
 
-.DS_Store
 test.py
 
 
-# ---- Generated Files ---- #
-*.h5
-*.hdf5
-*.png
-*.jpg
-*.jpeg
-*.pdf
-*.json
+# ---- OS Metadata ---- #
+.DS_Store
+._*
+.AppleDouble/
+__MACOSX/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
 
-
-# ---- Maps and Resources Exceptions ---- #
-!**/[Mm]aps/**
-!**/[Rr]esources/**
 
 # ---- Large Source Decks ---- #
 dragmodel*.h5

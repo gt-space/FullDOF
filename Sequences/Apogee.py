@@ -16,6 +16,9 @@ APOGEE_STATE = State(0.0)
 
 
 def DetectApogee(t, altitude_rate, state):
+    if altitude_rate is None:
+        return state
+
     if state == 0.0 and altitude_rate > 0.1:
         return 1.0
 
