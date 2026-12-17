@@ -21,7 +21,7 @@ class Runner:
                     for name, sample in case["samples"].items():
                         self.uncertainties[name].apply(sample)
 
-                    result = self.simulate()
+                    result = self.simulate(case)
 
                     results.append({
                         **case,

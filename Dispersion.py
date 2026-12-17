@@ -21,12 +21,13 @@ def initialize():
     return Vehicle.snapshot()
 
 
-def fly():
+def fly(case):
 
     return Solver.solve(
         dt=CONFIG.DT,
         t_final=CONFIG.T_FINAL,
-        filename=None,
+        filename=MC.FILENAME,
+        group=f"run_{case['case_id']:06d}",
         verbose=False,
         statistics=False,
         history=MC.HISTORY,
