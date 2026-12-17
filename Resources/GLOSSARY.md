@@ -28,6 +28,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code.
 | `LATITUDE` | State | Geodetic latitude [deg]. | Latitude [deg] |
 | `LONGITUDE` | State | Geodetic longitude [deg]. | Longitude [deg] |
 | `ALTITUDE` | State | WGS84 ellipsoidal height [m]. | Altitude [ft]; Altitude [km] |
+| `ALTITUDE_RATE` | State | Rate of WGS84 ellipsoidal height [m/s]. | Altitude Rate [m/s] |
 | `TERRAIN_HEIGHT` | State | Terrain height above ellipsoid [m]. | Terrain Height [m] |
 | `HEIGHT_ABOVE_TERRAIN` | State | Altitude minus local terrain height [m]. | Height Above Terrain [m] |
 | `VELOCITY` | StateArray | Launch-frame translational velocity [m/s]. | Velocity Launch [m/s] |
@@ -149,6 +150,7 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code.
 | File | Symbol | Role |
 |---|---|---|
 | Environment/Earth.py | Earth, Terrain | Convert launch position to ECEF/geodetic states and evaluate ground elevation from the terrain map. |
+| Environment/Earth.py | AltitudeRate | Projects launch-frame velocity onto the local WGS84 up direction. |
 | Environment/Earth.py | geodetic_to_ecef, ecef_to_geodetic | Forward/inverse WGS84 coordinate transformations. |
 | Environment/Earth.py | enu_to_ecef_matrix, launch_to_ecef | Launch-frame rotation and translated position transform. |
 | Environment/Earth.py | ecef_to_eci_matrix, ROTATION_ECEF_TO_ECI | Rotation from ECEF to ECI at the current time; not tracked. |
@@ -189,6 +191,8 @@ Source: [Vehicle.py](../Vehicle.py). Track names below reflect the current code.
 | Sequences/MainValves.py | LowPropellant, LowPropellantEvent, MainValveSequence | Propellant reserve detection and main valve/support sequencing. |
 | Sequences/MainValves.py | OxLiquidSensor, FuelLiquidSensor | Liquid volume monitoring. |
 | Sequences/MainValves.py | LOW_PROPELLANT_TRIGGERED | State used to retain a detected reserve crossing. |
+| Sequences/Apogee.py | DetectApogee, ApogeeSequence, ApogeeSensor | Arm on ascent, localize the first zero altitude-rate crossing on descent, and stop the transient. |
+| Sequences/Apogee.py | APOGEE_STATE | 0 waiting for ascent, 1 ascent confirmed, 2 apogee reached. |
 | Flight.py | Solver, initialize, fly | Transient solver, initialization and flight execution. |
 
 ## Configuration and maps

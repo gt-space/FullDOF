@@ -19,6 +19,8 @@ from Vehicle import (
     LATITUDE,
     LONGITUDE,
     ALTITUDE,
+    ALTITUDE_RATE,
+    VELOCITY,
     TERRAIN_HEIGHT,
     HEIGHT_ABOVE_TERRAIN,
 )
@@ -166,6 +168,39 @@ Earth = Earth(
     latitude=LATITUDE,
     longitude=LONGITUDE,
     altitude=ALTITUDE,
+)
+
+
+
+
+class AltitudeRate(Component):
+
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        latitude: State,
+        longitude: State,
+        velocity: StateArray,
+        altitude_rate: State,
+    ):
+        self.setup()
+
+    def evaluate_states(self):
+        up = enu_to_ecef_matrix(self.latitude.value, self.longitude.value)[:, 2]
+        velocity_ecef = ROTATION_LAUNCH_TO_ECEF @ self.velocity.value
+        self.altitude_rate.value = float(up @ velocity_ecef)
+
+
+
+
+AltitudeRate = AltitudeRate(
+    "Altitude Rate",
+    Vehicle,
+    latitude=LATITUDE,
+    longitude=LONGITUDE,
+    velocity=VELOCITY,
+    altitude_rate=ALTITUDE_RATE,
 )
 
 
