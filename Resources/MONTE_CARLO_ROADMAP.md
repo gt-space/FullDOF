@@ -8,6 +8,8 @@ Monte Carlo should be a separate sampling and execution layer, not a second vehi
 
 Step 1 (distributions and perturbations) is implemented. Campaign configuration, case sampling and execution remain planned.
 
+Don't keep a Tests folder on unittests in the repo.
+
 ## Design rules
 
 - Keep the physical components independent of Monte Carlo. No stochastic versions of the vehicle, engine, tanks, dynamics or aerodynamic components.
