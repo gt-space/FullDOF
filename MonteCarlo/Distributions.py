@@ -6,12 +6,16 @@ from fullflow import State, StateArray
 
 
 class Distribution(ABC):
+    """Base class for sampling random values."""
+
     @abstractmethod
     def sample(self, rng):
         pass
 
 
 class Normal(Distribution):
+    """Sample normally distributed values with a mean and standard deviation."""
+
     def __init__(self, mean, std):
         self.mean = np.array(mean, dtype=float)
         self.std = np.array(std, dtype=float)
@@ -26,6 +30,8 @@ class Normal(Distribution):
 
 
 class Uniform(Distribution):
+    """Sample uniformly between a lower and upper bound."""
+
     def __init__(self, low, high):
         self.low = np.array(low, dtype=float)
         self.high = np.array(high, dtype=float)
@@ -39,6 +45,8 @@ class Uniform(Distribution):
 
 
 class Choice(Distribution):
+    """Sample one of several discrete values with optional probabilities."""
+
     def __init__(self, values, probabilities=None):
         self.values = deepcopy(tuple(values))
         if not self.values:
@@ -57,6 +65,8 @@ class Choice(Distribution):
 
 
 class Perturbation(ABC):
+    """Apply a sampled value to a State or StateArray relative to its nominal value."""
+
     def __init__(self, target, distribution, bounds=None):
         if not isinstance(target, (State, StateArray)):
             raise TypeError("Perturbation targets must be States or StateArrays.")
@@ -121,15 +131,21 @@ class Perturbation(ABC):
 
 
 class Factor(Perturbation):
+    """Multiply the nominal value by a sampled factor."""
+
     def _transform(self, sample):
         return self._numeric_nominal() * sample
 
 
 class Offset(Perturbation):
+    """Add a sampled offset to the nominal value."""
+
     def _transform(self, sample):
         return self._numeric_nominal() + sample
 
 
 class Absolute(Perturbation):
+    """Replace the nominal value with a sampled value."""
+
     def _transform(self, sample):
         return sample
