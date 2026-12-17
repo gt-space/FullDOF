@@ -1,13 +1,13 @@
-from Vehicle import (
-    ETA_CSTAR,
-    ETA_CF,
-)
-
 from MonteCarlo import (
     Offset,
     Uniform,
 )
 
+
+from Vehicle import (
+    ETA_CSTAR,
+    ETA_CF,
+)
 
 # ---- Simulation Settings ---- #
 
@@ -21,8 +21,7 @@ STATISTICS  = True
 
 # ---- Uncertainties ---- #
 
-# Illustrative uncertainty ranges in efficiency (absolute percentage points).
 UNCERTAINTIES = {
-    "Cstar Efficiency": Offset(ETA_CSTAR, Uniform(-0.01, 0.01)),
-    "Cf Efficiency": Offset(ETA_CF, Uniform(-0.01, 0.01)),
+    "ETA_CSTAR": Offset(ETA_CSTAR, Uniform(-0.01, 0.01)),
+    "ETA_CF": Offset(ETA_CF, Uniform(-0.01, 0.01)),
 }
