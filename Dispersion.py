@@ -1,3 +1,5 @@
+from functools import partial
+
 import CONFIGURATION as CONFIG
 from Generators.Generate import generate
 
@@ -21,16 +23,34 @@ def initialize():
     return Vehicle.snapshot()
 
 
-def fly(case):
+def fly(case, lock=None):
 
-    return Solver.solve(
+    result = Solver.solve(
         dt=CONFIG.DT,
         t_final=CONFIG.T_FINAL,
-        filename=MC.FILENAME,
+        filename=None,
         group=f"run_{case['case_id']:06d}",
         verbose=False,
         statistics=False,
         history=MC.HISTORY,
+    )
+
+    if lock is None:
+        Solver.save(MC.FILENAME)
+    else:
+        with lock:
+            Solver.save(MC.FILENAME)
+
+    return result
+
+
+def create_runner(lock=None):
+
+    return Runner(
+        uncertainties=MC.UNCERTAINTIES,
+        initialize=initialize,
+        restore=Vehicle.restore,
+        simulate=partial(fly, lock=lock),
     )
 
 
@@ -38,11 +58,8 @@ if __name__ == "__main__":
 
     sampler = Sampler(MC.UNCERTAINTIES, MC.SEED)
 
-    runner = Runner(
-        uncertainties=MC.UNCERTAINTIES,
-        initialize=initialize,
-        restore=Vehicle.restore,
-        simulate=fly,
+    results = Runner.run_parallel(
+        cases=sampler.sample(MC.SAMPLES),
+        factory=create_runner,
+        workers=MC.WORKERS,
     )
-
-    results = runner.run(sampler.sample(MC.SAMPLES))

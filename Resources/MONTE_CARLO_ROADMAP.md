@@ -6,7 +6,7 @@ Run a nominal flight with `python Flight.py` or a dispersion campaign with `pyth
 
 Monte Carlo should be a separate sampling and execution layer, not a second vehicle model. Adding an uncertainty should normally require only an entry in `CONFIGURATION/MONTE_CARLO.py`. Expose an independent input as a writable State only if it is not already adjustable.
 
-Steps 1–7 are implemented and validated for the current two uncertainty inputs: distributions, configuration, sampling, a sequential runner, `Dispersion.py`, native FullFlow result exports and a small real-flight campaign. Multiprocessing is next; revalidate physically different initial conditions when adding those uncertainties.
+Steps 1–8 are implemented and validated for the current uncertainty inputs: distributions, configuration, sampling, sequential and parallel runners, `Dispersion.py`, native FullFlow result exports and real-flight campaign validation. Wind variability is next. Revalidate physically different initial conditions when adding those uncertainties.
 
 Keep unit tests outside the repository; run focused checks locally.
 
@@ -22,7 +22,7 @@ Keep unit tests outside the repository; run focused checks locally.
 - Restore the same initial snapshot before each independent simulation. Never accumulate perturbations across cases.
 - Recompute consistent initial conditions for every perturbed physical system.
 - Reuse the network, solver, maps and validated solver preparation within each worker. Each worker owns its own network and solver.
-- Preserve reproducibility across different worker counts and completion orders.
+- Preserve reproducibility across different worker counts and completion orders. Use the explicit multiprocessing `spawn` context for Windows, macOS and Linux compatibility.
 - Do not add new dependencies for the initial implementation. Use NumPy, SciPy, h5py and Python's standard library.
 - Follow FullFlow's simple, class-oriented design: short docstrings, small reusable base classes, and minimal boilerplate. Delegate validation and calculations to existing libraries; add explicit checks only for requirements specific to Monte Carlo.
 - Keep FullFlow solver calls visible in `Dispersion.py`. `Runner` is independent of FullFlow, Vehicle, Flight and CONFIGURATION and receives initialization, restoration and simulation callbacks.
@@ -80,10 +80,10 @@ from Vehicle import (
 
 # ---- Simulation Settings ---- #
 
-SAMPLES     = 1000
+SAMPLES     = 3
 WORKERS     = 4
 SEED        = 42
-HISTORY     = "summary"
+HISTORY     = "tracked"
 FILENAME    = "Dispersion"
 STATISTICS  = True
 
@@ -204,9 +204,9 @@ The implemented `Runner` owns the generic simulation loop and receives the uncer
 | `restore(snapshot)` | Restore the nominal model before a case. |
 | `simulate(case)` | Execute the current perturbed model, use its case ID for the output group, and return the result. |
 
-The runner initializes once, restores before each case, applies its sampled inputs, and executes the simulation. It returns case dictionaries with the original ID, seed and samples, the simulation result and any exception message. An individual application or simulation exception does not terminate the other cases. A final restoration runs even if the campaign is interrupted. Initialization or restoration failures propagate instead of continuing from an invalid baseline.
+The runner initializes once per process, restores before each case, applies its sampled inputs, and executes the simulation. Both sequential and parallel execution use `run_case(case, initial)`. The returned case dictionaries preserve the original ID, seed and samples, the simulation result and any exception message. An individual application or simulation exception does not terminate the other cases. Sequential execution restores the initial snapshot even if interrupted; parallel execution isolates each worker in its own process. Initialization or restoration failures propagate instead of continuing from an invalid baseline.
 
-The generic sequential runner returns results in memory and does not import FullDOF or FullFlow. The `simulate(case)` callback saves each flight using the solver's documented native export before the network is restored. The returned diagnostics and stop reasons are retained as-is; a returned result is not necessarily a successful flight.
+The generic runner returns results in memory and does not import FullDOF or FullFlow. The `simulate(case)` callback saves each flight using the solver's documented native export before the network is restored. The returned diagnostics and stop reasons are retained as-is; a returned result is not necessarily a successful flight.
 
 ### Initialization and snapshot reuse
 
@@ -237,11 +237,11 @@ Changing modeled initial conditions (for example liquid volume or temperature) m
 
 ### Parallel execution
 
-Use `concurrent.futures.ProcessPoolExecutor` with a worker initializer. Each process loads the dispersion entry point and resolves its own local callbacks, solver, network, State references and snapshot. Do not pass callbacks bound to the parent network between processes.
+The implemented `Runner.run_parallel(cases, factory, workers=1)` uses `concurrent.futures.ProcessPoolExecutor` and an explicit `multiprocessing.get_context("spawn")` context. A module-level worker initializer calls the importable `create_runner(lock)` factory inside each process to resolve its local callbacks, solver, network, State references and snapshot. At `workers=1`, it invokes the sequential runner directly without starting a process pool. No callbacks bound to the parent network are transferred between processes.
 
 Submit only serializable numerical case dictionaries and stable uncertainty names to workers. Do not pickle or share live FullFlow networks or target States. Workers resolve each name against their local copy of the same uncertainty configuration.
 
-For multiprocessing, follow the FullFlow Monte Carlo example: solve without a filename, then protect `Solver.save(filename)` with a shared process lock. Always save a solver's result before restoring its network.
+Following the FullFlow Monte Carlo example, the solver runs without a filename but selects its unique case group in `solve()`. A shared lock created from the spawn context protects only `Solver.save(filename)`. Each result is saved before restoring the network, allowing simulation work to run concurrently.
 
 Guard process creation with `if __name__ == "__main__":` for Windows/macOS spawn compatibility. Any requested nominal map generation must occur once before opening maps or starting workers.
 
@@ -256,6 +256,8 @@ The same existing simulation configuration controls nominal time step and final 
 The implemented root entry point keeps the FullFlow solver calls accessible and passes the callbacks to the generic runner. Map generation follows the existing Flight.py entry-point convention and runs before loading the model when the script is executed directly.
 
 ```python
+from functools import partial
+
 import CONFIGURATION as CONFIG
 from Generators.Generate import generate
 
@@ -279,16 +281,34 @@ def initialize():
     return Vehicle.snapshot()
 
 
-def fly(case):
+def fly(case, lock=None):
 
-    return Solver.solve(
+    result = Solver.solve(
         dt=CONFIG.DT,
         t_final=CONFIG.T_FINAL,
-        filename=MC.FILENAME,
+        filename=None,
         group=f"run_{case['case_id']:06d}",
         verbose=False,
         statistics=False,
         history=MC.HISTORY,
+    )
+
+    if lock is None:
+        Solver.save(MC.FILENAME)
+    else:
+        with lock:
+            Solver.save(MC.FILENAME)
+
+    return result
+
+
+def create_runner(lock=None):
+
+    return Runner(
+        uncertainties=MC.UNCERTAINTIES,
+        initialize=initialize,
+        restore=Vehicle.restore,
+        simulate=partial(fly, lock=lock),
     )
 
 
@@ -296,21 +316,18 @@ if __name__ == "__main__":
 
     sampler = Sampler(MC.UNCERTAINTIES, MC.SEED)
 
-    runner = Runner(
-        uncertainties=MC.UNCERTAINTIES,
-        initialize=initialize,
-        restore=Vehicle.restore,
-        simulate=fly,
+    results = Runner.run_parallel(
+        cases=sampler.sample(MC.SAMPLES),
+        factory=create_runner,
+        workers=MC.WORKERS,
     )
-
-    results = runner.run(sampler.sample(MC.SAMPLES))
 ```
 
-The implementation is sequential and saves each completed solve to `MC.FILENAME`. The campaign `WORKERS` and `STATISTICS` settings are reserved for later multiprocessing and campaign reporting. A small real campaign was validated with FullFlow 5.0.1 and FullPlot 2.0.1; larger campaigns and additional uncertainty types require further validation.
+The implementation uses `MC.WORKERS` to select sequential or parallel execution and saves each completed solve to `MC.FILENAME`. The `STATISTICS` setting is reserved for campaign reporting. Native FullFlow exports are unchanged. Large campaigns and additional uncertainty types require further validation.
 
 ## Results and FullFlow exports
 
-Use FullFlow's existing transient export, as shown in its Monte Carlo example. Each case is saved to a separate solver group in one HDF5 file using `filename=MC.FILENAME` and `group=f"run_{case['case_id']:06d}"`. There is no separate Results.py exporter, no direct h5py import for Monte Carlo, and no reliance on undocumented FullFlow or FullPlot APIs.
+Use FullFlow's existing transient export, as shown in its Monte Carlo example. Each case is saved to a separate solver group in one HDF5 file using `group=f"run_{case['case_id']:06d}"` in `Solver.solve()` and `Solver.save(MC.FILENAME)` afterward. There is no separate Results.py exporter, no direct h5py import for Monte Carlo, and no reliance on undocumented FullFlow or FullPlot APIs.
 
 ```text
 Dispersion.h5
@@ -324,7 +341,7 @@ Dispersion.h5
 
 FullFlow saves tracked values, solver diagnostics, final State values and the selected history format. Prefer `history="summary"` for large campaigns. The tracked or full modes can be selected if time histories are required. Use a fresh filename for a new independent campaign; FullFlow replaces existing groups with matching IDs but does not remove unrelated runs.
 
-Case IDs, seeds, raw samples and exceptions are returned in the in-memory results. Arbitrary campaign input dictionaries and failures before a solve are not automatically written by the FullFlow exporter. Separate campaign metadata persistence and result classification can be added later if needed.
+Case IDs, seeds, raw samples and exceptions are returned in the in-memory results. Arbitrary campaign input dictionaries and failures before a solve are not automatically written by the FullFlow exporter. Separate campaign metadata persistence and result classification can be added later if needed. Compact campaign exports and reducing in-memory result retention for campaigns of 10,000 or more runs are deferred to future storage improvements; this implementation uses the existing FullFlow export.
 
 ## Wind
 
@@ -407,8 +424,8 @@ Never draw a new random value every time a nonlinear residual is evaluated. Reje
    - Nominal uncertainty States were restored and all six source map hashes remained unchanged.
    - All three Monte Carlo cases were stored in distinct FullFlow summary HDF5 groups with summary and diagnostic data.
    - Further initial-condition and mass-property validation is required when those independent uncertainty targets are introduced.
-8. **Next.** Add multiprocessing. Verify that worker count and scheduling do not change case samples or materially change flight results beyond expected numerical tolerances.
-9. Implement wind profiles and map generation/import.
+8. **Complete.** Added the spawn-based process pool with worker-local initialization and locked native HDF5 saving. Local Linux spawn validation confirmed independent worker initialization, repeatable case samples, ordered results, failure isolation and shared-lock writes. Compared the three configured actual flights with `WORKERS=1` and `WORKERS=4` using FullFlow 5.0.1 and FullPlot 2.0.1: all three case groups were saved, apogee termination was confirmed, selected tracked summaries and final times matched within numerical tolerance, and source maps were unchanged. Native Windows and macOS execution remains to be tested.
+9. **Next.** Implement wind profiles and map generation/import.
 10. Extend physically consistent mass-property and aerodynamic uncertainties as model inputs become available.
 11. Add correlated and quasi-random sampling, sensitivity analysis and additional control, slosh, navigation and recovery uncertainty models.
 12. Benchmark initialization, simulation and output costs. Optimize the FullFlow backend only if measured performance justifies it.
