@@ -6,7 +6,7 @@ Run a nominal flight with `python Flight.py` or a dispersion campaign with `pyth
 
 Monte Carlo should be a separate sampling and execution layer, not a second vehicle model. Adding an uncertainty should normally require only an entry in `CONFIGURATION/MONTE_CARLO.py`. Expose an independent input as a writable State only if it is not already adjustable.
 
-This document describes the proposed implementation. The sampling and execution APIs below are not yet implemented.
+Step 1 (distributions and perturbations) is implemented. Campaign configuration, case sampling and execution remain planned.
 
 ## Design rules
 
@@ -22,6 +22,7 @@ This document describes the proposed implementation. The sampling and execution 
 - Reuse the network, solver, maps and validated solver preparation within each worker. Each worker owns its own network and solver.
 - Preserve reproducibility across different worker counts and completion orders.
 - Do not add new dependencies for the initial implementation. Use NumPy, SciPy, h5py and Python's standard library.
+- Follow FullFlow's simple, class-oriented design: short docstrings, small reusable base classes, and minimal boilerplate. Delegate validation and calculations to existing libraries; add explicit checks only for requirements specific to Monte Carlo.
 
 ## Directory structure
 
@@ -164,7 +165,7 @@ Separate the distribution from the method of applying the sampled value.
 | Triangular(...) | Bounded uncertainty with a most likely value. |
 | Choice(values, probabilities=None) | Discrete alternatives, including atmospheric profile IDs. |
 
-Use NumPy/SciPy implementations rather than rewriting distribution mathematics. Start with Normal, Uniform and Choice; add other distributions as needed.
+Normal, Uniform and Choice are implemented as thin wrappers around `numpy.random.Generator`. NumPy validates distribution parameters when a sample is drawn. The other distributions are deferred until needed.
 
 ### Perturbation classes
 
@@ -178,7 +179,9 @@ Each perturbation stores a target State reference and a distribution.
 
 A categorical sample is an absolute value, for example `Absolute(WIND_PROFILE_ID, Choice(profile_ids))`. Do not treat a profile ID as a continuous interpolation coordinate.
 
-Capture the nominal value independently of later modifications. Copy array-valued nominal inputs rather than changing them in place. Validate target writability, shape and physical constraints. Reject duplicate targets unless a deliberate joint transformation is specified.
+Each implemented perturbation captures an independent copy of the nominal value, exposes `sample(rng)` to draw a raw sample, and uses `apply(sample)` to assign the transformed value to the target. All three support optional `bounds=(lower, upper)` on the applied value.
+
+Delegate target assignment and state bounds to FullFlow. Retain only the Monte Carlo-specific checks for shape preservation, finite real numeric values, and optional perturbation bounds. Invalid distributions or assignments fail when sampled or applied rather than duplicating library validation at construction. Validate duplicate targets at the campaign level unless a deliberate joint transformation is specified.
 
 For array targets, a scalar factor applies to the entire nominal array; vector/array uncertainty must preserve the intended shape and physical relationships. Do not independently sample each cell of a coefficient table by default.
 
@@ -473,8 +476,8 @@ Never draw a new random value every time a nonlinear residual is evaluated. Reje
 
 ## Validation and implementation sequence
 
-1. Implement Distribution and perturbation classes with unit tests for scalar/vector/array targets, bounds and invalid target rejection.
-2. Implement the user-facing MONTE_CARLO.py configuration.
+1. **Complete.** Implemented `Distribution`, `Normal`, `Uniform`, `Choice`, `Perturbation`, `Factor`, `Offset` and `Absolute` in `MonteCarlo/Distributions.py`. The 15 unit tests in `Tests/test_distributions.py` passed against FullFlow 5.0.1 state-class source; testing with the fully installed package remains part of integration validation.
+2. **Next.** Implement the user-facing MONTE_CARLO.py configuration.
 3. Implement seeded case generation, unique IDs and validation in Sampler.py.
 4. Implement the sequential Runner, restore/apply/run loop and minimal Flight.py options.
 5. Implement Dispersion.py and small campaign execution.
