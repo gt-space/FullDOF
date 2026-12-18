@@ -1,3 +1,6 @@
+from .ENVIRONMENT import ATMOSPHERE_REALIZATIONS
+
+
 # ---- Campaign Settings ---- #
 
 MONTE_CARLO_SAMPLES = 20  # Dispersed flights, plus run_000000 (nominal)
@@ -13,6 +16,7 @@ MONTE_CARLO_FILENAME = "Dispersion"  # Overwritten by each campaign
 DISPERSIONS = {
     "ETA_CSTAR": ("offset", "uniform", -0.01, 0.01),
     "ETA_CF":    ("offset", "uniform", -0.01, 0.01),
+    "ATMOSPHERE_REALIZATION": ("absolute", "integers", 1, ATMOSPHERE_REALIZATIONS + 1),
 }
 
 

@@ -19,3 +19,12 @@ SECOND                  = 0
 RAIL_LENGTH             = 15.0
 RAIL_INCLINATION        = 90.0
 RAIL_HEADING            = 0.0
+
+
+
+# ---- Atmosphere ---- #
+ATMOSPHERE_CLIMATOLOGY  = "blackrock_merra2"   # launch site statistical data set (None = pymsis alone)
+ATMOSPHERE_REALIZATIONS = 100                  # number of dispered atmospheres
+ATMOSPHERE_SEED         = 0                    # master seed of the dispersed atmospheres
+ATMOSPHERE_REALIZATION  = 0                    # realization used if not a monte carlo (0 = mean profile)
+ATMOSPHERE_WINDS        = True                 # False = still air

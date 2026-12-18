@@ -11,6 +11,7 @@ scipy
 # For maps only 
 h5py
 pymsis>=0.13.0
+openatm>=0.1.0  # not on PyPI yet: python -m pip install -e path/to/openatm
 thermoprop>=2.1.2
 PyYAML
 rasterio
