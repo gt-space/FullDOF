@@ -41,7 +41,10 @@ def fly(case, lock=None):
         with lock:
             Solver.save(MC.FILENAME)
 
-    return result
+    return {
+        "solver": result["solver"],
+        "abort": result["events"]["abort"],
+    }
 
 
 def create_runner(lock=None):
