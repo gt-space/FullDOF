@@ -1,10 +1,8 @@
-from itertools import count
 from json import dumps
-from pathlib import Path
 
 import numpy as np
 from fullflow import write_tables
-from fullflow.Exports import safe_group_name
+from fullflow.Exports import hdf5_path, safe_group_name
 
 
 class Results:
@@ -61,16 +59,11 @@ class Results:
             record["traces"] = {"time": result["time"], **traces}
         return record
 
-    def start(self, sampler, samples):
-        """Reserve a new file and write shared definitions once."""
+    def start(self, sampler, samples, filename):
+        """Start a fresh campaign in the configured output file."""
 
-        for i in count():
-            self.filename = Path(f"Dispersion_{i:03d}.h5" if i else "Dispersion.h5")
-            try:
-                self.filename.touch(exist_ok=False)
-                break
-            except FileExistsError:
-                continue
+        self.filename = hdf5_path(filename)
+        self.filename.write_bytes(b"")
 
         dispersions = []
         for name, (method, distribution, *parameters) in sampler.dispersions.items():

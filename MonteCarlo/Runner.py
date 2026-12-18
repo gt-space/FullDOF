@@ -108,7 +108,7 @@ class Runner:
         results = Results(model.Vehicle, config.MONTE_CARLO_OUTPUTS)
         sampler = Sampler(model, config.DISPERSIONS, config.MONTE_CARLO_SEED)
         cases = sampler.sample(samples)
-        results.start(sampler, samples)
+        results.start(sampler, samples, config.MONTE_CARLO_FILENAME)
         print(f"Saving Monte Carlo results to {results.filename}", flush=True)
         print("Selected outputs:", *results.fields, sep="\n  ", flush=True)
 
