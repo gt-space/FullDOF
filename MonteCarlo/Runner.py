@@ -35,11 +35,12 @@ class _Worker:
                 target.value = value
                 applied[name] = target.value
 
-            outputs, diagnostics = self.results.summarize(self.fly())
+            flight = self.fly()
+            record = self.results.collect(flight)
         except Exception as error:
-            return index, applied, {}, {"error": str(error)}
+            record = {"diagnostics": {"error": str(error)}}
 
-        return index, applied, outputs, diagnostics
+        return index, {"inputs": applied, **record}
 
 
 # Spawned processes keep the network local and exchange only case data.
@@ -52,8 +53,25 @@ def _run_case(case):
     return _worker.run_case(case)
 
 
+def _parallel(cases, workers, args):
+    """Submit at most two cases per worker to bound memory for large traces."""
+
+    with ProcessPoolExecutor(
+        max_workers=workers,
+        mp_context=get_context("spawn"),
+        initializer=_initialize_worker,
+        initargs=args,
+    ) as pool:
+        pending = {pool.submit(_run_case, case) for case in islice(cases, 2 * workers)}
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for future in done:
+                yield future.result()
+            pending.update(pool.submit(_run_case, case) for case in islice(cases, len(done)))
+
+
 class Runner:
-    """Coordinate serial or parallel flights and save results as they finish."""
+    """Coordinate the campaign and save each completed case in the parent."""
 
     def __init__(self, config, initialize, fly):
         self.config = config
@@ -61,32 +79,21 @@ class Runner:
         self.fly = fly
 
     def _execute(self, cases, results, nominal):
-        """Keep at most two pending flights per worker."""
+        """Run cases in the pool or restore the current process after serial use."""
 
         workers = self.config.MONTE_CARLO_WORKERS
-        args = (self.initialize, self.fly, results)
-        if workers == 1:
-            worker = _Worker(*args)
-            try:
-                yield from map(worker.run_case, cases)
-            finally:
-                worker.restore()
-                for name, value in nominal.items():
-                    getattr(worker.model, name).value = value
+        args = self.initialize, self.fly, results
+        if workers > 1:
+            yield from _parallel(cases, workers, args)
             return
 
-        with ProcessPoolExecutor(
-            max_workers=workers,
-            mp_context=get_context("spawn"),
-            initializer=_initialize_worker,
-            initargs=args,
-        ) as pool:
-            pending = {pool.submit(_run_case, case) for case in islice(cases, 2 * workers)}
-            while pending:
-                done, pending = wait(pending, return_when=FIRST_COMPLETED)
-                for future in done:
-                    yield future.result()
-                pending.update(pool.submit(_run_case, case) for case in islice(cases, len(done)))
+        worker = _Worker(*args)
+        try:
+            yield from map(worker.run_case, cases)
+        finally:
+            worker.restore()
+            for name, value in nominal.items():
+                getattr(worker.model, name).value = value
 
     def run(self):
         """Run the nominal reference and all dispersed cases."""
@@ -103,23 +110,27 @@ class Runner:
         cases = sampler.sample(samples)
         results.start(sampler, samples)
         print(f"Saving Monte Carlo results to {results.filename}", flush=True)
-        print("Summary outputs:", *results.fields, sep="\n  ", flush=True)
+        print("Selected outputs:", *results.fields, sep="\n  ", flush=True)
 
         total = samples + 1
-        errors = 0
         start = monotonic()
-        print(f"Monte Carlo: 0/{total} (0.0%) | Elapsed: 0:00:00 | ETA: -- | Errors: 0", flush=True)
-
+        errors = 0
+        _progress(0, total, start, errors)
         flights = self._execute(cases, results, sampler.nominal)
-        for completed, (index, inputs, outputs, diagnostics) in enumerate(flights, 1):
-            results.save_case(index, inputs, outputs, diagnostics)
-            errors += "error" in diagnostics
-            elapsed = monotonic() - start
-            eta = elapsed * (total - completed) / completed
-            print(
-                f"Monte Carlo: {completed}/{total} ({completed / total:.1%})"
-                f" | Elapsed: {timedelta(seconds=int(elapsed))}"
-                f" | ETA: {timedelta(seconds=int(eta))} | Errors: {errors}",
-                flush=True,
-            )
+        for completed, (index, record) in enumerate(flights, 1):
+            results.save_case(index, record)
+            errors += "error" in record["diagnostics"]
+            _progress(completed, total, start, errors)
+
         return results.filename
+
+
+def _progress(completed, total, start, errors):
+    elapsed = monotonic() - start
+    eta = timedelta(seconds=int(elapsed * (total - completed) / completed)) if completed else "--"
+    print(
+        f"Monte Carlo: {completed}/{total} ({completed / total:.1%})"
+        f" | Elapsed: {timedelta(seconds=int(elapsed))}"
+        f" | ETA: {eta} | Errors: {errors}",
+        flush=True,
+    )

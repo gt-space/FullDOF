@@ -21,7 +21,7 @@ def initialize():
 
 
 def fly():
-    """Run one flight and return its FullFlow summary."""
+    """Run one flight and return its tracked history."""
 
     return Solver.solve(
         dt=CONFIG.DT,
@@ -29,7 +29,7 @@ def fly():
         filename=None,
         verbose=False,
         statistics=False,
-        history="summary",
+        history="tracked",
     )
 
 

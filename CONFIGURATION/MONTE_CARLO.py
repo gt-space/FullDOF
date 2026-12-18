@@ -16,7 +16,8 @@ DISPERSIONS = {
 
 
 # ---- Scalar outputs from Vehicle.track() ---- #
-# Select initial, final, min, max, time_min or time_max, individually or as a tuple.
+# Choose initial, final, min, max, time_min, time_max or trace.
+# Combine selections in a tuple, for example "Mach Number": ("max", "trace").
 
 MONTE_CARLO_OUTPUTS = {
     "Altitude [km]":           "max",
