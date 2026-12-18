@@ -1,4 +1,3 @@
-from itertools import count
 from json import dumps
 from pathlib import Path
 
@@ -62,15 +61,10 @@ class Results:
         return record
 
     def start(self, sampler, samples):
-        """Reserve a new file and write shared definitions once."""
+        """Start a fresh campaign in the fixed output file."""
 
-        for i in count():
-            self.filename = Path(f"Dispersion_{i:03d}.h5" if i else "Dispersion.h5")
-            try:
-                self.filename.touch(exist_ok=False)
-                break
-            except FileExistsError:
-                continue
+        self.filename = Path("Dispersion.h5")
+        self.filename.write_bytes(b"")
 
         dispersions = []
         for name, (method, distribution, *parameters) in sampler.dispersions.items():
