@@ -1,9 +1,8 @@
 from json import dumps
-from pathlib import Path
 
 import numpy as np
 from fullflow import write_tables
-from fullflow.Exports import safe_group_name
+from fullflow.Exports import hdf5_path, safe_group_name
 
 
 class Results:
@@ -60,10 +59,10 @@ class Results:
             record["traces"] = {"time": result["time"], **traces}
         return record
 
-    def start(self, sampler, samples):
-        """Start a fresh campaign in the fixed output file."""
+    def start(self, sampler, samples, filename):
+        """Start a fresh campaign in the configured output file."""
 
-        self.filename = Path("Dispersion.h5")
+        self.filename = hdf5_path(filename)
         self.filename.write_bytes(b"")
 
         dispersions = []
