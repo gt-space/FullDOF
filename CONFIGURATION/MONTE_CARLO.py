@@ -1,28 +1,17 @@
-from MonteCarlo import (
-    Offset,
-    Uniform,
-)
+# ---- Campaign Settings ---- #
+
+MONTE_CARLO_SAMPLES = 100  # Dispersed flights, plus run_000000 (nominal)
+MONTE_CARLO_WORKERS = 4    # Use 1 to run in the current process
+MONTE_CARLO_SEED    = 42
 
 
-from Vehicle import (
-    ETA_CSTAR,
-    ETA_CF,
-)
+# ---- Dispersions ---- #
+# Vehicle State name: (method, NumPy distribution, parameters...)
+# Methods: offset, factor, absolute
 
-# ---- Simulation Settings ---- #
-
-SAMPLES     = 3
-WORKERS     = 4
-SEED        = 42
-FILENAME    = "Dispersion"
-STATISTICS  = True
-
-
-# ---- Uncertainties ---- #
-
-UNCERTAINTIES = {
-    "ETA_CSTAR": Offset(ETA_CSTAR, Uniform(-0.01, 0.01)),
-    "ETA_CF": Offset(ETA_CF, Uniform(-0.01, 0.01)),
+DISPERSIONS = {
+    "ETA_CSTAR": ("offset", "uniform", -0.01, 0.01),
+    "ETA_CF":    ("offset", "uniform", -0.01, 0.01),
 }
 
 
