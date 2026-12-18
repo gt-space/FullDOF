@@ -1,6 +1,6 @@
 # ---- Campaign Settings ---- #
 
-MONTE_CARLO_SAMPLES = 100  # Dispersed flights, plus run_000000 (nominal)
+MONTE_CARLO_SAMPLES = 20  # Dispersed flights, plus run_000000 (nominal)
 MONTE_CARLO_WORKERS = 4    # Use 1 to run in the current process
 MONTE_CARLO_SEED    = 42
 MONTE_CARLO_FILENAME = "Dispersion"  # Overwritten by each campaign
