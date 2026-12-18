@@ -306,6 +306,7 @@ TOTAL_IMPULSE = State(0.0)
 
 # ---- Kinematics Tracks ---- #
 Vehicle.track("Position Launch [km]", POSITION / kilo)
+Vehicle.track("Downrange [km]", (POSITION[0] ** 2 + POSITION[1] ** 2) ** 0.5 / kilo)
 Vehicle.track("Velocity Launch [m/s]", VELOCITY)
 Vehicle.track("Velocity Body [m/s]", VELOCITY_BODY)
 

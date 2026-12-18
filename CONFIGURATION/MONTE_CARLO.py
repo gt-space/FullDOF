@@ -21,8 +21,6 @@ DISPERSIONS = {
 
 MONTE_CARLO_OUTPUTS = {
     "Altitude [km]":           "max",
-    "Mach Number":             "max",
-    "Dynamic Pressure [psia]": "max",
-    "Wet Mass [kg]":           ("initial", "final"),
-    "Ambient Temperature [K]": ("min", "max"),
+    "Static Margin [cal]":     "trace",
+    "Downrange [km]": "max",
 }
