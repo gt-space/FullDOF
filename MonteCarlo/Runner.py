@@ -62,13 +62,15 @@ class Runner:
     def run_case(self, case, initial):
 
         self.restore(initial)
+        inputs = {}
 
         try:
             for name, sample in case["samples"].items():
-                self.uncertainties[name].apply(sample)
+                inputs[name] = self.uncertainties[name].apply(sample)
 
             return {
                 **case,
+                "inputs": inputs,
                 "result": self.simulate(case),
                 "error": None,
             }
@@ -76,6 +78,7 @@ class Runner:
         except Exception as error:
             return {
                 **case,
+                "inputs": inputs,
                 "result": None,
                 "error": str(error),
             }
@@ -97,8 +100,8 @@ class Runner:
             self.restore(initial)
 
     @staticmethod
-    def run_parallel(cases, factory, workers=1, statistics=False):
-        """Execute cases using spawn and optionally report campaign progress."""
+    def run_parallel(cases, factory, workers=1, statistics=False, on_complete=None):
+        """Run cases and pass each completed record to the parent callback."""
 
         cases = list(cases)
         progress = _Progress(len(cases)) if statistics else None
@@ -106,8 +109,14 @@ class Runner:
         if progress is not None:
             progress.show()
 
+        def complete(result):
+            if on_complete is not None:
+                on_complete(result)
+            if progress is not None:
+                progress.update(result)
+
         if workers == 1:
-            return factory(None).run(cases, progress.update if progress else None)
+            return factory(None).run(cases, complete)
 
         context = get_context("spawn")
         lock = context.Lock()
@@ -128,7 +137,6 @@ class Runner:
             for future in as_completed(futures):
                 result = future.result()
                 results[futures[future]] = result
-                if progress is not None:
-                    progress.update(result)
+                complete(result)
 
         return results

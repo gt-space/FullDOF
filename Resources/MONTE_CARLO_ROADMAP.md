@@ -1,5 +1,30 @@
 # Monte Carlo Roadmap
 
+## Current output behavior
+
+`Dispersion.py` always uses FullFlow's `history="summary"`. Choose scalar tracks in
+`CONFIGURATION/MONTE_CARLO.py` with `MONTE_CARLO_OUTPUTS`. Use the exact `Vehicle.track()`
+name and a statistic or tuple of statistics (`initial`, `final`, `min`, `max`, `time_min`,
+`time_max`). Traces are unavailable in this mode. For example:
+
+```python
+MONTE_CARLO_OUTPUTS = {
+    "Altitude [km]": ("max", "time_max"),
+    "Wet Mass [kg]": "final",
+}
+```
+
+The parent process writes one HDF5 file per campaign. The first file is `Dispersion.h5`;
+subsequent campaigns use a numbered suffix if the file already exists. The `metadata`
+group holds settings and output selections. Each `run_000001`-style group contains
+applied inputs, selected outputs and diagnostics. Check the exported names with
+`fullplot.tree("Dispersion.h5", root="/run_000001/outputs")`.
+
+## Original proposal
+
+The history and file layout proposals below are superseded by the behavior above.
+The broader sampling and runner redesign remains a proposal.
+
 Plan for simplifying the Monte Carlo setup on the `monte-carlo` branch: delete `MonteCarlo/`, make
 the config plain data, and turn `Dispersion.py` into one self-contained script. The new version also
 records each run's dispersed inputs and adds a nominal reference case, which the current setup does
