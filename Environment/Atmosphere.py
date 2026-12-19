@@ -63,8 +63,6 @@ def realization_map(name, filename, group, output_names, realization):
         inputs["realization"] = realization
         axes["realization"] = np.arange(realizations + 1.0)
     else:
-        if realization.value != 0.0:
-            raise ValueError(f"{filename} holds only the mean; set {group.upper()}_REALIZATION = 0.")
         outputs = {output: values[..., 0] for output, values in outputs.items()}
 
     component = Map(name, Vehicle, inputs=inputs, axes=axes, outputs=outputs, extrapolate=False)

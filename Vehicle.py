@@ -135,8 +135,8 @@ NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BO
 # ============================================================================
 
 # ---- Atmosphere ---- #
-ATMOSPHERE_REALIZATION = State(float(CONFIG.ATMOSPHERE_REALIZATION))  # 0 = mean
-WIND_REALIZATION = State(float(CONFIG.WIND_REALIZATION))  # 0 = mean
+ATMOSPHERE_REALIZATION = State(0.0)  # 0 = mean; dispersed by the Monte Carlo
+WIND_REALIZATION = State(0.0)
 
 AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()

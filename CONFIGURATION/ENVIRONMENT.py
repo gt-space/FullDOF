@@ -26,5 +26,3 @@ RAIL_HEADING            = 0.0
 ATMOSPHERE_REALIZATIONS = 100                  # number of dispersed atmospheres
 WIND_REALIZATIONS       = 500                  # number of dispersed winds
 ATMOSPHERE_SEED         = 0                    # master seed of the dispersed atmospheres and winds
-ATMOSPHERE_REALIZATION  = 0                    # atmosphere used if not a monte carlo (0 = mean profile)
-WIND_REALIZATION        = 0                    # wind used if not a monte carlo (0 = mean; same number as the atmosphere = same day)
