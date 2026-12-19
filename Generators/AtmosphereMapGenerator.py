@@ -1,4 +1,4 @@
-"""Generate the openatm atmosphere and wind map over the pad: the mean plus dispersed realizations."""
+"""Generate the openatm atmosphere map and wind map on a geodetic grid: the mean plus dispersed realizations of each."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,10 +13,11 @@ from .MapData import write_maps
 
 
 # ---- Map Settings ---- #
+MIN_ALTITUDE = 0.0
 MAX_ALTITUDE = 200000.0
 ALTITUDE_RESOLUTION = 100.0
-BELOW_PAD_MARGIN = 100.0
-ROUGHNESS_LENGTH = 0.0005  # only used without a climatology
+LATITUDE_RESOLUTION = 1.0   # finer grids multiply the map's size and each Monte Carlo worker's memory
+LONGITUDE_RESOLUTION = 1.0
 
 # ---- Space Weather ---- #
 SPACE_WEATHER = "auto"  # "auto" or "assumed"
@@ -25,18 +26,9 @@ F107A = 150.0
 AP = 4.0
 HISTORICAL_DATA_DELAY = timedelta(days=45)
 
-# Map output: openatm field
-OUTPUT_FIELDS = {
-    "pressure": "p",
-    "temperature": "T",
-    "density": "rho",
-    "speed_of_sound": "a",
-    "dynamic_viscosity": "mu",
-    "wind_east": "u",
-    "wind_north": "v",
-    "wind_up": "w",
-}
-POSITIVE_OUTPUTS = ("pressure", "temperature", "density", "speed_of_sound", "dynamic_viscosity")
+ATMOSPHERE_OUTPUTS = ("pressure", "temperature", "density", "speed_of_sound", "dynamic_viscosity")
+WIND_OUTPUTS = ("wind_east", "wind_north", "wind_up")
+WIND_PRECISION = 1.0 / 128.0  # m/s; rounding nearly halves the file
 
 
 
@@ -76,37 +68,40 @@ def space_weather(utc_time, SpaceWeather):
 
 
 
-def terrain_heights():
+def terrain_region():
     root = Path(__file__).resolve().parents[1]
     with h5py.File(root / CONFIG.TERRAIN_MAP, "r") as file:
         terrain = file[CONFIG.TERRAIN_GROUP]
-        height = terrain["outputs/height"][:]
+        latitude = terrain["axes/latitude"][:]
+        longitude = terrain["axes/longitude"][:]
         pad_height = float(interpn(
-            (terrain["axes/latitude"][:], terrain["axes/longitude"][:]),
-            height,
+            (latitude, longitude),
+            terrain["outputs/height"][:],
             [[CONFIG.LATITUDE, CONFIG.LONGITUDE]],
         )[0])
-    return pad_height, float(np.min(height))
+    return latitude, longitude, pad_height
 
 
 
-def column(table, geoid, floor):
-    columns = table.as_dict()
-    altitude = columns["alt"] + geoid
-    values = {output: np.asarray(columns[field], dtype=float) for output, field in OUTPUT_FIELDS.items()}
+def horizontal_axis(values, pad, resolution):
+    """Grid over the terrain map, with the pad exactly on a node."""
+    def span(lower, upper):
+        return np.linspace(lower, upper, max(2, int(np.ceil((upper - lower) / resolution)) + 1))
 
-    # Hold the surface values below the pad
-    if floor < altitude[0]:
-        altitude = np.insert(altitude, 0, floor)
-        values = {name: np.insert(value, 0, value[0]) for name, value in values.items()}
+    return np.concatenate([span(float(values[0]), pad), span(pad, float(values[-1]))[1:]])
 
-    for name, value in values.items():
-        if not np.isfinite(value).all():
-            raise ValueError(f"openatm produced nonfinite {name} values.")
-    for name in POSITIVE_OUTPUTS:
-        if np.any(values[name] <= 0.0):
-            raise ValueError(f"openatm produced nonpositive {name} values.")
-    return altitude, values
+
+
+def map_outputs(atmosphere, names):
+    outputs = {}
+    for name in names:
+        values = getattr(atmosphere, name)
+        if not np.isfinite(values).all() or (name in ATMOSPHERE_OUTPUTS and np.any(values <= 0.0)):
+            raise ValueError(f"openatm produced invalid {name} values.")
+        if name in WIND_OUTPUTS:
+            values = np.round(values / WIND_PRECISION) * WIND_PRECISION
+        outputs[name] = values.astype(np.float32)  # single precision compresses to half the size
+    return outputs
 
 
 
@@ -116,57 +111,70 @@ def generate():
         from openatm import Atmosphere, Site, SpaceWeather
     except ImportError as error:
         raise RuntimeError(
-            "Atmosphere map generation requires openatm "
-            "(python -m pip install -e path/to/openatm), or use a pre-generated ATMOSPHERE_MAP.h5."
+            "Atmosphere map generation requires openatm (python -m pip install openatm), "
+            "or use the pre-generated ATMOSPHERE_MAP.h5 and WIND_MAP.h5."
         ) from error
     from .TerrainMapGenerator import geoid_height
 
-    realizations = int(CONFIG.ATMOSPHERE_REALIZATIONS)
-    if realizations < 0:
-        raise ValueError("ATMOSPHERE_REALIZATIONS must be nonnegative.")
-    if not np.isfinite([MAX_ALTITUDE, ALTITUDE_RESOLUTION]).all() or min(MAX_ALTITUDE, ALTITUDE_RESOLUTION) <= 0.0:
-        raise ValueError("Invalid atmosphere top or resolution.")
+    # filename, group, outputs, realizations
+    products = [
+        (CONFIG.ATMOSPHERE_MAP, CONFIG.ATMOSPHERE_GROUP, ATMOSPHERE_OUTPUTS, int(CONFIG.ATMOSPHERE_REALIZATIONS)),
+        (CONFIG.WIND_MAP, CONFIG.WIND_GROUP, WIND_OUTPUTS, int(CONFIG.WIND_REALIZATIONS)),
+    ]
+    if min(realizations for *_, realizations in products) < 0:
+        raise ValueError("ATMOSPHERE_REALIZATIONS and WIND_REALIZATIONS must be nonnegative.")
+    if min(ALTITUDE_RESOLUTION, LATITUDE_RESOLUTION, LONGITUDE_RESOLUTION) <= 0.0 or MAX_ALTITUDE <= MIN_ALTITUDE:
+        raise ValueError("Invalid atmosphere bounds or resolution.")
 
     utc_time = launch_time_utc()
     weather, solar_source = space_weather(utc_time, SpaceWeather)
 
-    pad_height, lowest_terrain = terrain_heights()
+    terrain_latitude, terrain_longitude, pad_height = terrain_region()
     geoid = float(geoid_height([CONFIG.LATITUDE], [CONFIG.LONGITUDE])[0, 0])
-    floor = lowest_terrain - BELOW_PAD_MARGIN
 
-    site = Site(
+    altitude = np.unique(np.append(np.arange(MIN_ALTITUDE, MAX_ALTITUDE, ALTITUDE_RESOLUTION), MAX_ALTITUDE))
+    latitude = horizontal_axis(terrain_latitude, float(CONFIG.LATITUDE), LATITUDE_RESOLUTION)
+    longitude = horizontal_axis(terrain_longitude, float(CONFIG.LONGITUDE), LONGITUDE_RESOLUTION)
+
+    pad = Site(
         "launch pad",
         float(CONFIG.LATITUDE),
         float(CONFIG.LONGITUDE),
         pad_height - geoid,  # height above mean sea level
-        z0_m=ROUGHNESS_LENGTH,
     )
-    atmosphere = Atmosphere(
-        site,
-        utc_time.replace(tzinfo=None).isoformat(),
-        space_weather=weather,
-        climatology=CONFIG.ATMOSPHERE_CLIMATOLOGY,
-        top_km=(MAX_ALTITUDE - geoid) / 1000.0,
-        dz_m=ALTITUDE_RESOLUTION,
-    )
+
+    # openatm uses the climatology of the launch site closest to the pad
+    def atmosphere(realization=None):
+        return Atmosphere(
+            altitude - geoid,
+            latitude,
+            longitude,
+            utc_time,
+            realization,
+            space_weather=weather,
+            site=pad,
+            top_km=(MAX_ALTITUDE - geoid) / 1000.0,
+        )
+
+    mean = atmosphere()
 
     print(f"Launch time (UTC): {utc_time.isoformat()}")
     print(f"Space weather: {solar_source} (F107={weather.f107:g}, F107A={weather.f107a:g}, Ap={weather.ap_array()[0]:g})")
-    print(f"Atmosphere: openatm {openatm.__version__}, climatology {CONFIG.ATMOSPHERE_CLIMATOLOGY}")
-    print(f"Pad: {pad_height:.1f} m ellipsoidal, geoid {geoid:+.2f} m, held down to {floor:.1f} m")
+    print(f"Atmosphere: openatm {openatm.__version__}, climatology {mean.climatology}")
+    print(f"Pad: {pad_height:.1f} m ellipsoidal, geoid {geoid:+.2f} m")
+    print(f"Grid: {len(altitude)} x {len(latitude)} x {len(longitude)}, mean, {CONFIG.ATMOSPHERE_REALIZATIONS} atmospheres and {CONFIG.WIND_REALIZATIONS} winds")
 
     metadata = {
         "model": f"openatm {openatm.__version__}",
-        "climatology": CONFIG.ATMOSPHERE_CLIMATOLOGY,
+        "climatology": mean.climatology,
         "launch_utc": utc_time.isoformat(),
         "latitude_geodetic_deg": float(CONFIG.LATITUDE),
         "longitude_geodetic_deg": float(CONFIG.LONGITUDE),
         "altitude_reference": "WGS84 ellipsoid",
         "pad_height_m": pad_height,
         "geoid_height_m": geoid,
-        "below_pad": f"surface values held down to {floor:.1f} m",
+        "below_pad": "surface values held",
         "altitude_resolution_m": ALTITUDE_RESOLUTION,
-        "roughness_length_m": ROUGHNESS_LENGTH if CONFIG.ATMOSPHERE_CLIMATOLOGY is None else None,
         "wind_frame": "east, north, up (launch frame X, Y, Z)",
         "solar_source": solar_source,
         "pressure_units": "Pa",
@@ -184,44 +192,40 @@ def generate():
             "ap_indices": [float(ap) for ap in sw.ap_array()],
         }
 
-    # ---- Mean Atmosphere ---- #
-    altitude, values = column(atmosphere.mean_table(dz=ALTITUDE_RESOLUTION), geoid, floor)
-    axes = [("altitude", altitude, "m")]
-    maps = {
-        CONFIG.ATMOSPHERE_GROUP: (axes, values, {
-            **metadata,
-            **space_weather_metadata(weather),
-            "realization": 0,
-            "realizations": realizations,
-            "master_seed": int(CONFIG.ATMOSPHERE_SEED),
-        }),
-    }
+    axes = [
+        ("altitude", altitude, "m"),
+        ("latitude", latitude, "deg"),
+        ("longitude", longitude, "deg"),
+    ]
+    # Atmosphere i and wind i share a seed, so together they are one consistent day
+    seeds = np.random.SeedSequence(int(CONFIG.ATMOSPHERE_SEED)).generate_state(max(count for *_, count in products))
 
-    # ---- Dispersed Atmospheres ---- #
-    seeds = atmosphere.realizations(realizations, seed=int(CONFIG.ATMOSPHERE_SEED))
-    for number, realization in enumerate(seeds, start=1):
-        dispersed_altitude, values = column(realization.table(dz=ALTITUDE_RESOLUTION), geoid, floor)
-        if not np.array_equal(dispersed_altitude, altitude):
-            raise ValueError(f"Realization {number} has a different altitude grid from the mean.")
-        maps[f"{CONFIG.ATMOSPHERE_GROUP}_{number:04d}"] = (axes, values, {
-            **metadata,
-            **space_weather_metadata(realization.space_weather),
-            "realization": number,
-            "realization_seed": int(realization.seed),
-            "master_seed": int(CONFIG.ATMOSPHERE_SEED),
-        })
-    print(f"Built the mean and {realizations} dispersed atmospheres on {len(altitude)} altitudes")
+    maps = {filename: {} for filename, *_ in products}
+    for number, seed in enumerate([None, *(int(seed) for seed in seeds)]):
+        result = mean if number == 0 else atmosphere(seed)
+        for filename, group, names, realizations in products:
+            if number > realizations:
+                continue
+            maps[filename][group if number == 0 else f"{group}_{number:04d}"] = (axes, map_outputs(result, names), {
+                **metadata,
+                **space_weather_metadata(result.space_weather),
+                "realization": number,
+                "realizations": realizations,
+                "realization_seed": seed,
+                "master_seed": int(CONFIG.ATMOSPHERE_SEED),
+            })
 
-    # Drop realizations left over from an earlier, larger map
-    prefix = f"{CONFIG.ATMOSPHERE_GROUP}_"
-    filename = Path(__file__).resolve().parents[1] / CONFIG.ATMOSPHERE_MAP
-    write_maps(
-        filename,
-        maps,
-        drop=lambda name: name.startswith(prefix) and name[len(prefix):].isdigit(),
-    )
-    print(f"Wrote {filename}")
-    return filename
+    root = Path(__file__).resolve().parents[1]
+    for filename, group, *_ in products:
+        # Drop realizations left over from an earlier, larger map
+        prefix = f"{group}_"
+        write_maps(
+            root / filename,
+            maps[filename],
+            drop=lambda name: name.startswith(prefix) and name[len(prefix):].isdigit(),
+        )
+        print(f"Wrote {root / filename}")
+    return [root / filename for filename, *_ in products]
 
 
 if __name__ == "__main__":

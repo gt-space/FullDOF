@@ -1,4 +1,4 @@
-from .ENVIRONMENT import ATMOSPHERE_REALIZATIONS
+from .ENVIRONMENT import ATMOSPHERE_REALIZATIONS, WIND_REALIZATIONS
 
 
 # ---- Campaign Settings ---- #
@@ -17,6 +17,7 @@ DISPERSIONS = {
     "ETA_CSTAR": ("offset", "uniform", -0.01, 0.01),
     "ETA_CF":    ("offset", "uniform", -0.01, 0.01),
     "ATMOSPHERE_REALIZATION": ("absolute", "integers", 1, ATMOSPHERE_REALIZATIONS + 1),
+    "WIND_REALIZATION": ("absolute", "integers", 1, WIND_REALIZATIONS + 1),
 }
 
 

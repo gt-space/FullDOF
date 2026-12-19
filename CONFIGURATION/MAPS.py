@@ -42,6 +42,14 @@ ATMOSPHERE_GROUP        = "atmosphere"
 
 
 
+# ---- Wind Map ---- #
+WIND_MAP                = "Maps/WIND_MAP.h5"
+
+WIND_GROUP              = "wind"
+
+
+
+
 # ---- Terrain Map ---- #
 TERRAIN_MAP             = "Maps/TERRAIN_MAP.h5"
 

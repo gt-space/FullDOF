@@ -136,11 +136,13 @@ NOZZLE_DIRECTION_BODY = StateArray([State(v) for v in CONFIG.NOZZLE_DIRECTION_BO
 
 # ---- Atmosphere ---- #
 ATMOSPHERE_REALIZATION = State(float(CONFIG.ATMOSPHERE_REALIZATION))  # 0 = mean
+WIND_REALIZATION = State(float(CONFIG.WIND_REALIZATION))  # 0 = mean
 
 AMBIENT_PRESSURE = State()
 AMBIENT_TEMPERATURE = State()
 AMBIENT_DENSITY = State()
 AMBIENT_SPEED_OF_SOUND = State()
+AMBIENT_DYNAMIC_VISCOSITY = State()
 
 GRAVITY = StateArray.full((3,), 0.0)
 
@@ -338,6 +340,7 @@ Vehicle.track("Ambient Pressure [psia]", AMBIENT_PRESSURE / psi)
 Vehicle.track("Ambient Temperature [K]", AMBIENT_TEMPERATURE)
 Vehicle.track("Ambient Density [kg/m3]", AMBIENT_DENSITY)
 Vehicle.track("Ambient Speed of Sound [m/s]", AMBIENT_SPEED_OF_SOUND)
+Vehicle.track("Ambient Dynamic Viscosity [Pa*s]", AMBIENT_DYNAMIC_VISCOSITY)
 Vehicle.track("Gravity [m/s2]", GRAVITY)
 
 # ---- Aerodynamic Tracks ---- #
