@@ -29,7 +29,7 @@ OxBangBang = Sequence(
             CONFIG.OX_TANK_PRESSURE_SETPOINT,
             CONFIG.BANG_BANG_UPPER_LIMIT,
             CONFIG.BANG_BANG_LOWER_LIMIT],
-    #event=True
+    event=True
 )
 
 FuelBangBang = Sequence(
@@ -42,5 +42,5 @@ FuelBangBang = Sequence(
             CONFIG.FUEL_TANK_PRESSURE_SETPOINT,
             CONFIG.BANG_BANG_UPPER_LIMIT,
             CONFIG.BANG_BANG_LOWER_LIMIT],
-    #event=True
+    event=True
 )

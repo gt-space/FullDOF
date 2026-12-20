@@ -1,7 +1,7 @@
 NAME                    = "Elytra"
 DT                      = 0.1
 T_FINAL                 = 200
-FILENAME                = 'SixDOF'
+FILENAME                = 'Flight'
 VERBOSE                 = True
 STATISTICS              = True
 APOGEE                  = True
