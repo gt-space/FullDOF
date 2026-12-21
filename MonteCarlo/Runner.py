@@ -109,18 +109,21 @@ class Runner:
         sampler = Sampler(model, config.DISPERSIONS, config.MONTE_CARLO_SEED)
         cases = sampler.sample(samples)
         results.start(sampler, samples, config.MONTE_CARLO_FILENAME)
-        print(f"Saving Monte Carlo results to {results.filename}", flush=True)
-        print("Selected outputs:", *results.fields, sep="\n  ", flush=True)
+        statistics = getattr(config, "MONTE_CARLO_STATISTICS", True)
+        if statistics:
+            print(f"Saving Monte Carlo results to {results.filename}", flush=True)
+            print("Selected outputs:", *results.fields, sep="\n  ", flush=True)
+            total = samples + 1
+            start = monotonic()
+            errors = 0
+            _progress(0, total, start, errors)
 
-        total = samples + 1
-        start = monotonic()
-        errors = 0
-        _progress(0, total, start, errors)
         flights = self._execute(cases, results, sampler.nominal)
         for completed, (index, record) in enumerate(flights, 1):
             results.save_case(index, record)
-            errors += "error" in record["diagnostics"]
-            _progress(completed, total, start, errors)
+            if statistics:
+                errors += "error" in record["diagnostics"]
+                _progress(completed, total, start, errors)
 
         return results.filename
 
