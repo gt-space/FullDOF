@@ -1,101 +1,85 @@
-from fnmatch import fnmatchcase
+from difflib import get_close_matches
 
 import h5py
+from fullflow import State, StateArray
 
 from .Part import Part
-from .Shape import Container, Shape
 
 
 class Layout:
-    """Shapes of every part of a vehicle, from a file made by a LayoutGenerator.
+    """Every part of a vehicle, from a map made by a LayoutGenerator.
 
-    Pick parts by name, such as layout["Fin"]. A name can be a part or an assembly, and it means
-    everything called that. Use a path to be more exact, as in "Fin Can/Fin", and * or ? to match
-    more than one name, as in "* Stringer".
+    Get a part by its path, such as layout["Fin Can/Boattail"]. It is added to the vehicle the first
+    time you ask for it, and everything about it is a State. Parts that you never ask for are not
+    in the simulation.
 
-    Print it to see every part, and which Part on the vehicle gives it a mass."""
+    Print it to see every part."""
 
-    def __init__(self, filename, vehicle):
+    def __init__(self, map_file, vehicle):
 
-        self.filename = filename
+        self.map_file = map_file
         self.vehicle = vehicle
+        self.parts = {}     # the ones that have been asked for
 
-        with h5py.File(filename, "r") as file:
-
-            parts = file["parts"]
-
-            self.paths = [path.decode() for path in parts["path"][()]]
-            self.volume = parts["volume"][()]
-            self.center = parts["center"][()]
-            self.inertia = parts["inertia"][()]
-
-            self.containers = {
-                name: Container(**{column: group[column][()] for column in group})
-                for name, group in file.get("containers", {}).items()
-            }
+        with h5py.File(map_file, "r") as file:
+            self.paths = [path.decode() for path in file["path"][()]]
+            self.data = {name: file[name][()] for name in file if name != "path"}
 
 
-    def __getitem__(self, name):
-        """Every part that matches, as one Shape."""
+    def __getitem__(self, path):
 
-        index = [i for i, path in enumerate(self.paths) if matches(path, name)]
+        if path not in self.parts:
+            self.parts[path] = self._make_part(path)
 
-        if not index:
-            raise KeyError(f"{self.filename} has no part or assembly called {name!r}")
-
-        return Shape(self.volume[index], self.center[index], self.inertia[index], [(self, i) for i in index])
-
-
-    @property
-    def missing(self):
-        """Paths of the parts that have no mass yet."""
-        return [path for path, names in zip(self.paths, self._covered()) if not names]
-
-
-    @property
-    def repeated(self):
-        """Paths of the parts that more than one Part gives a mass to."""
-        return [path for path, names in zip(self.paths, self._covered()) if len(names) > 1]
+        return self.parts[path]
 
 
     def __str__(self):
 
         width = max(len(path) for path in self.paths)
-        lines = [f"{'Part':<{width}}  {'Volume [L]':>10}   Mass from"]
+        lines = [f"{'Part':<{width}}  {'Count':>5}  {'Volume [L]':>10}  {'Center [m]':>28}"]
 
-        for path, volume, names in zip(self.paths, self.volume, self._covered()):
-            source = " AND ".join(names) or "---"
-            lines.append(f"{path:<{width}}  {volume * 1000.0:>10.4f}   {source}")
-
-        lines.append(f"\n{len(self.missing)} of {len(self.paths)} parts have no mass")
-
-        if self.repeated:
-            lines.append(f"{len(self.repeated)} parts are counted more than once")
+        for path, count, volume, center in zip(
+            self.paths, self.data["count"], self.data["volume"], self.data["center"]
+        ):
+            x, y, z = center.round(4) + 0.0     # no negative zeros
+            lines.append(f"{path:<{width}}  {count:>5}  {volume * 1000.0:>10.4f}  {x:>10.4f}{y:>9.4f}{z:>9.4f}")
 
         return "\n".join(lines)
 
 
-    def _covered(self):
-        """For each part, the names of the Parts on the vehicle that include it."""
+    def _make_part(self, path):
 
-        covered = [[] for _ in self.paths]
+        if path not in self.paths:
+            raise KeyError(self._not_found(path))
 
-        for part in self.vehicle.component_list:
-            if isinstance(part, Part):
-                for layout, i in part.shape.parts:
-                    if layout is self:
-                        covered[i].append(part.name)
+        i = self.paths.index(path)
+        data = self.data
 
-        return covered
+        return Part(
+            path,
+            self.vehicle,
+            volume=float(data["volume"][i]),
+            center=StateArray([State(float(x)) for x in data["center"][i]]),
+            inertia_per_density=data["inertia_per_density"][i],
+            slice_edges=data["slice_edges"][i],
+            slice_volumes=data["slice_volumes"][i],
+            slice_centers=data["slice_centers"][i],
+            slice_inertias_per_density=data["slice_inertias_per_density"][i],
+        )
 
 
-# ---- True if the Name Is Anywhere in the Path, One Level of the Path at a Time ---- #
-def matches(path, name):
+    def _not_found(self, path):
 
-    levels = path.split("/")
-    names = name.split("/")
+        inside = [p for p in self.paths if p.startswith(f"{path}/")]
+        same_name = [p for p in self.paths if p.split("/")[-1] == path]
+        close = inside or same_name or get_close_matches(path, self.paths)
 
-    return any(
-        all(level == pattern or fnmatchcase(level, pattern) for level, pattern in zip(levels[i:], names))
-        for i in range(len(levels) - len(names) + 1)
-    )
+        message = f"{self.map_file} has no part at {path!r}."
+
+        if inside:
+            message += " That is an assembly, and it has: "
+        elif close:
+            message += " Did you mean: "
+
+        return message + ", ".join(close)

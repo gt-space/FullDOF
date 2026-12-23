@@ -6,71 +6,44 @@ import h5py
 import numpy as np
 
 
-MM = 1e-3       # STEP files are read in millimeters
+MILLIMETER = 1e-3       # STEP files are read in millimeters
 
 
 class LayoutGenerator:
-    """Reads a STEP file and saves what a Layout needs from it.
+    """Reads every part in a STEP file and saves its shape to a map, for a Layout to use.
 
     Use it once each time the CAD changes. It is the only thing that needs the CAD reader, so the
-    file it saves works anywhere.
+    map works anywhere.
 
     The body frame can be anything fixed to the structure. The origin is where it sits in the CAD
     [m], and the x and y axes are the directions they point in the CAD. The z axis follows from
     those two.
 
-    Fluids are the names of solids that stand for the inside of a tank. They are kept apart from
-    the parts and saved as Containers, with one row for each layer."""
+    Every part is also cut into slices across the x axis. Parts with the same path are saved
+    together as one."""
 
     def __init__(
         self,
-        filename,
+        step_file,
+        map_file,
         origin=(0.0, 0.0, 0.0),
         x_axis=(1.0, 0.0, 0.0),
         y_axis=(0.0, 1.0, 0.0),
-        fluids=(),
-        layers=100,
+        slices=50,
     ):
-        self.filename = Path(filename)
+        self.step_file = Path(step_file)
+        self.map_file = Path(map_file)
         self.origin = np.asarray(origin, dtype=float)
         self.x_axis = np.asarray(x_axis, dtype=float)
         self.y_axis = np.asarray(y_axis, dtype=float)
-        self.fluids = (fluids,) if isinstance(fluids, str) else tuple(fluids)
-        self.layers = layers
+        self.slices = slices
+
+        self._save(self._read())
 
 
-    def save(self, output):
-        """Read the CAD and write the layout file."""
-
-        parts, containers = self._read()
-        output = Path(output)
-        output.parent.mkdir(parents=True, exist_ok=True)
-
-        with h5py.File(output, "w") as file:
-
-            file.attrs["source"] = self.filename.name
-            file.attrs["source_sha256"] = sha256(self.filename.read_bytes()).hexdigest()
-            file.attrs["units"] = "m, m^3, and m^5 for inertia per unit density"
-            file.attrs["origin"] = self.origin
-            file.attrs["x_axis"] = self.x_axis
-            file.attrs["y_axis"] = self.y_axis
-
-            group = file.create_group("parts")
-            group["path"] = [path for path, _ in parts]
-            group["volume"] = [solid.volume * MM**3 for _, solid in parts]
-            group["center"] = [center(solid) for _, solid in parts]
-            group["inertia"] = [inertia(solid) for _, solid in parts]
-
-            for path, solid in containers:
-                group = file.create_group(f"containers/{path}")
-                for name, column in zip(("surface", "volume", "center", "inertia"), self._fill(solid)):
-                    group[name] = column
-
-        print(f"Wrote {output}: {len(parts)} parts and {len(containers)} containers")
-
-
+    # ---- STEP File ---- #
     def _read(self):
-        """Every solid in the CAD with its path, moved into the body frame."""
+        """The solids at each path, moved into the body frame."""
 
         try:
             from build123d import import_step
@@ -80,25 +53,21 @@ class LayoutGenerator:
                 "It needs Python 3.12 or newer."
             ) from None
 
-        if not self.filename.is_file():
-            raise FileNotFoundError(f"There is no STEP file at {self.filename}")
+        if not self.step_file.is_file():
+            raise FileNotFoundError(f"There is no STEP file at {self.step_file}")
 
-        assembly = import_step(self.filename)
         to_body = self._to_body()
-
-        parts = []
-        containers = []
-        found = set()
-
-        leaves = assembly.leaves
-        names_of = [[node.label.replace("/", "-") or "Unnamed" for node in leaf.path] for leaf in leaves]
+        leaves = import_step(self.step_file).leaves
+        names = [[node.label.replace("/", "-") or "Unnamed" for node in leaf.path] for leaf in leaves]
 
         # Paths leave out the assemblies that everything is in, since those are the whole vehicle
-        shared = len(commonprefix([names[:-1] for names in names_of]))
+        shared = len(commonprefix([name[:-1] for name in names]))
 
-        for leaf, names in zip(leaves, names_of):
+        parts = {}
 
-            path = "/".join(names[shared:])
+        for leaf, name in zip(leaves, names):
+
+            path = "/".join(name[shared:])
 
             # Each part is placed relative to the assembly it is in
             solid = to_body * leaf.located(leaf.global_location)
@@ -108,21 +77,14 @@ class LayoutGenerator:
                 continue
 
             if not solid.is_valid or solid.volume <= 0.0:
-                raise ValueError(f"{path} is not a valid solid in {self.filename.name}. Export it again.")
+                raise ValueError(f"{path} is not a valid solid in {self.step_file.name}. Export it again.")
 
-            if names[-1] in self.fluids:
-                if names[-1] in found:
-                    raise ValueError(f"There is more than one fluid called {names[-1]}")
-                found.add(names[-1])
-                containers.append((names[-1], solid))
-            else:
-                parts.append((path, solid))
+            parts.setdefault(path, []).append(solid)
 
-        missing = set(self.fluids) - found
-        if missing:
-            raise ValueError(f"{self.filename.name} has no solid called {', '.join(sorted(missing))}")
+        if not parts:
+            raise ValueError(f"{self.step_file.name} has no solids in it")
 
-        return parts, containers
+        return parts
 
 
     def _to_body(self):
@@ -131,51 +93,119 @@ class LayoutGenerator:
         from build123d import Location, Plane
 
         x, y = self.x_axis, self.y_axis
+        z = np.cross(x, y)
 
-        if np.linalg.norm(np.cross(x, y)) == 0.0 or abs(x @ y) > 1e-6 * np.linalg.norm(x) * np.linalg.norm(y):
+        if not np.any(z) or abs(x @ y) > 1e-6 * np.linalg.norm(x) * np.linalg.norm(y):
             raise ValueError("The x and y axes have to be perpendicular")
 
-        frame = Plane(origin=tuple(self.origin / MM), x_dir=tuple(x), z_dir=tuple(np.cross(x, y)))
+        frame = Plane(origin=tuple(self.origin / MILLIMETER), x_dir=tuple(x), z_dir=tuple(z))
 
         return Location(frame).inverse()
 
 
-    def _fill(self, solid):
-        """What is below each surface as the solid fills up from the aft end."""
+    # ---- Map File ---- #
+    def _save(self, parts):
+
+        columns = {}
+
+        for number, (path, solids) in enumerate(parts.items(), start=1):
+
+            print(f"\rMeasuring part {number} of {len(parts)}", end="", flush=True)
+
+            volume, center, inertia = combine(*zip(*[measure(solid) for solid in solids]))
+
+            row = {
+                "path": path,
+                "count": len(solids),
+                "volume": volume,
+                "center": center,
+                "inertia_per_density": inertia,
+                **self._slice(solids),
+            }
+
+            for name, value in row.items():
+                columns.setdefault(name, []).append(value)
+
+        self.map_file.parent.mkdir(parents=True, exist_ok=True)
+
+        with h5py.File(self.map_file, "w") as file:
+
+            for name, column in columns.items():
+                file[name] = column
+
+            file.attrs["step_file"] = self.step_file.name
+            file.attrs["step_file_sha256"] = sha256(self.step_file.read_bytes()).hexdigest()
+            file.attrs["origin"] = self.origin
+            file.attrs["x_axis"] = self.x_axis
+            file.attrs["y_axis"] = self.y_axis
+            file.attrs["units"] = "m, m^3, and m^5 for inertia per density"
+
+        print(f"\rWrote {len(parts)} parts to {self.map_file}")
+
+
+    def _slice(self, solids):
+        """Cut the solids at one path into slices, from aft to fore."""
 
         from build123d import Box, Pos
 
-        box = solid.bounding_box()
-        aft, fore = box.min.X, box.max.X
+        boxes = [solid.bounding_box() for solid in solids]
+        edges = np.linspace(min(box.min.X for box in boxes), max(box.max.X for box in boxes), self.slices + 1)
 
-        # Wide enough to cover the solid, which can be off to the side
-        middle = box.center()
-        width, height = 2.0 * box.size.Y, 2.0 * box.size.Z
+        volumes, centers, inertias = [], [], []
 
-        rows = [(aft * MM, 0.0, np.array([aft * MM, 0.0, 0.0]), np.zeros((3, 3)))]
+        for aft, fore in zip(edges[:-1], edges[1:]):
 
-        for surface in np.linspace(aft, fore, self.layers + 1)[1:]:
+            pieces = []
 
-            block = Pos((aft + surface) / 2, middle.Y, middle.Z) * Box(surface - aft, width, height)
-            liquid = solid & block if surface < fore else solid
+            for solid, box in zip(solids, boxes):
 
-            rows.append((surface * MM, liquid.volume * MM**3, center(liquid), inertia(liquid)))
+                # Wide enough to cover the solid, which can be off to the side
+                middle = box.center()
+                slab = Pos((aft + fore) / 2, middle.Y, middle.Z) * Box(fore - aft, 2 * box.size.Y, 2 * box.size.Z)
 
-        # An empty container has its center where the first drop would sit
-        rows[0][2][1:] = rows[1][2][1:]
+                piece = solid & slab
 
-        if np.any(np.diff([volume for _, volume, *_ in rows]) <= 0.0):
-            raise ValueError("A fluid has to get fuller with every layer")
+                if piece and piece.volume > 0.0:
+                    pieces.append(measure(piece))
 
-        return zip(*rows)
+            if pieces:
+                volume, center, inertia = combine(*zip(*pieces))
+            else:
+                volume, center, inertia = 0.0, np.array([(aft + fore) / 2 * MILLIMETER, 0.0, 0.0]), np.zeros((3, 3))
+
+            volumes.append(volume)
+            centers.append(center)
+            inertias.append(inertia)
+
+        return {
+            "slice_edges": edges * MILLIMETER,
+            "slice_volumes": volumes,
+            "slice_centers": centers,
+            "slice_inertias_per_density": inertias,
+        }
 
 
-# ---- Center of Volume [m] ---- #
-def center(solid):
+# ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
+def measure(solid):
+
     from build123d import CenterOf
-    return np.array(tuple(solid.center(CenterOf.MASS))) * MM
+
+    return (
+        solid.volume * MILLIMETER**3,
+        np.array(tuple(solid.center(CenterOf.MASS))) * MILLIMETER,
+        np.array(solid.matrix_of_inertia) * MILLIMETER**5,
+    )
 
 
-# ---- Inertia About That Center, per Unit Density [m^5] ---- #
-def inertia(solid):
-    return np.array(solid.matrix_of_inertia) * MM**5
+# ---- The Same for Several Solids Together ---- #
+def combine(volumes, centers, inertias):
+
+    volume = sum(volumes)
+    center = sum(v * c for v, c in zip(volumes, centers)) / volume
+    inertia = np.zeros((3, 3))
+
+    for v, c, i in zip(volumes, centers, inertias):
+        offset = c - center
+        inertia += i + v * (offset @ offset * np.eye(3) - np.outer(offset, offset))
+
+    return volume, center, inertia
