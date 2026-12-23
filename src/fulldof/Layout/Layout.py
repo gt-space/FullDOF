@@ -11,11 +11,14 @@ class Layout:
 
     Pick parts by name, such as layout["Fin"]. A name can be a part or an assembly, and it means
     everything called that. Use a path to be more exact, as in "Fin Can/Fin", and * or ? to match
-    more than one name, as in "* Stringer"."""
+    more than one name, as in "* Stringer".
 
-    def __init__(self, filename):
+    Print it to see every part, and which Part on the vehicle gives it a mass."""
+
+    def __init__(self, filename, vehicle):
 
         self.filename = filename
+        self.vehicle = vehicle
 
         with h5py.File(filename, "r") as file:
 
@@ -43,42 +46,45 @@ class Layout:
         return Shape(self.volume[index], self.center[index], self.inertia[index], [(self, i) for i in index])
 
 
-    def missing(self, vehicle):
-        """Paths of the parts that no Part on this vehicle covers yet."""
-        covered = self._covered(vehicle)
-        return [path for i, path in enumerate(self.paths) if i not in covered]
+    @property
+    def missing(self):
+        """Paths of the parts that have no mass yet."""
+        return [path for path, names in zip(self.paths, self._covered()) if not names]
 
 
-    def report(self, vehicle):
-        """Print every part and which Part on this vehicle gives it a mass."""
-
-        covered = self._covered(vehicle)
-
-        for i, path in enumerate(self.paths):
-            print(f"{path:<60}{covered.get(i, '--- no mass ---')}")
-
-        print(f"\n{len(self.paths) - len(covered)} of {len(self.paths)} have no mass")
+    @property
+    def repeated(self):
+        """Paths of the parts that more than one Part gives a mass to."""
+        return [path for path, names in zip(self.paths, self._covered()) if len(names) > 1]
 
 
-    def _covered(self, vehicle):
-        """Name of the Part that covers each of these parts."""
+    def __str__(self):
 
-        covered = {}
+        width = max(len(path) for path in self.paths)
+        lines = [f"{'Part':<{width}}  {'Volume [L]':>10}   Mass from"]
 
-        for part in vehicle.component_list:
+        for path, volume, names in zip(self.paths, self.volume, self._covered()):
+            source = " AND ".join(names) or "---"
+            lines.append(f"{path:<{width}}  {volume * 1000.0:>10.4f}   {source}")
 
-            if not isinstance(part, Part):
-                continue
+        lines.append(f"\n{len(self.missing)} of {len(self.paths)} parts have no mass")
 
-            for layout, i in part.shape.parts:
+        if self.repeated:
+            lines.append(f"{len(self.repeated)} parts are counted more than once")
 
-                if layout is not self:
-                    continue
+        return "\n".join(lines)
 
-                if i in covered:
-                    raise ValueError(f"{self.paths[i]} is in both {covered[i]} and {part.name}")
 
-                covered[i] = part.name
+    def _covered(self):
+        """For each part, the names of the Parts on the vehicle that include it."""
+
+        covered = [[] for _ in self.paths]
+
+        for part in self.vehicle.component_list:
+            if isinstance(part, Part):
+                for layout, i in part.shape.parts:
+                    if layout is self:
+                        covered[i].append(part.name)
 
         return covered
 
