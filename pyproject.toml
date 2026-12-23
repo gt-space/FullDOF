@@ -47,6 +47,7 @@ classifiers = [
 dependencies = [
     "fullflow>=5.0.1",
     "fullplot>=2.0.1",
+    "h5py>=3.10",
     "numpy>=1.26",
     "scipy>=1.11",
 ]
