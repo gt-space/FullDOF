@@ -1,0 +1,51 @@
+# ---- Generated Files ---- #
+*.h5
+*.hdf5
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.json
+
+
+# ---- Maps and Resources Exceptions ---- #
+!**/[Mm]aps/**
+!**/[Rr]esources/**
+
+
+# ---- Python and Local Files ---- #
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+dist/
+build/
+*.egg-info/
+
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+test.py
+
+
+# ---- OS Metadata ---- #
+.DS_Store
+._*
+.AppleDouble/
+__MACOSX/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+
+# ---- Large Source Decks ---- #
+dragmodel*.h5
+
+
+# ---- VS Code ---- #
+/.vscode/*
+!/.vscode/extensions.json
