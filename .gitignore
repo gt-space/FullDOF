@@ -1,25 +1,10 @@
-# ---- Generated Files ---- #
-*.h5
-*.hdf5
-*.png
-*.jpg
-*.jpeg
-*.pdf
-*.json
-
-
-# ---- Maps and Resources Exceptions ---- #
-!**/[Mm]aps/**
-!**/[Rr]esources/**
-
-
-# ---- Python and Local Files ---- #
 .venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 .Python
+.vscode
 
 dist/
 build/
@@ -29,23 +14,18 @@ build/
 .ruff_cache/
 .mypy_cache/
 
+.DS_Store
 test.py
 
 
-# ---- OS Metadata ---- #
-.DS_Store
-._*
-.AppleDouble/
-__MACOSX/
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-
-# ---- Large Source Decks ---- #
-dragmodel*.h5
-
-
-# ---- VS Code ---- #
-/.vscode/*
-!/.vscode/extensions.json
+# Local/generated engineering files
+*.h5
+*.hdf5
+!/examples/maps/
+!/examples/maps/**/*.h5
+!/examples/maps/**/*.hdf5
+*.png
+*.jpg
+*.jpeg
+*.pdf
+*.json
