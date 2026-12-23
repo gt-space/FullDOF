@@ -29,3 +29,4 @@ test.py
 *.jpeg
 *.pdf
 *.json
+*.step
