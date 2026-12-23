@@ -51,6 +51,12 @@ dependencies = [
     "scipy>=1.11",
 ]
 
+[project.optional-dependencies]
+# Reads STEP files. build123d needs Python 3.12 or newer.
+cad = [
+    "build123d>=0.15; python_version >= '3.12'",
+]
+
 [build-system]
 requires = ["uv_build>=0.11.18,<0.12.0"]
 build-backend = "uv_build"
