@@ -1,19 +1,21 @@
 from difflib import get_close_matches
 
 import h5py
-from fullflow import State, StateArray
-
-from .Part import Part
+from fullflow import Component, State, StateArray
 
 
 class Layout:
     """Every part of a vehicle, from a map made by a LayoutGenerator.
 
-    Get a part by its path, such as layout["Fin Can/Boattail"]. It is added to the vehicle the first
-    time you ask for it, and everything about it is a State. Parts that you never ask for are not
-    in the simulation.
+    Get a part by its path, such as layout["Fin Can/Boattail"]. It is a component that is added to
+    the vehicle the first time you ask for it, with these States:
 
-    Print it to see every part."""
+        volume                  [m^3]
+        center                  center of its volume, in the body frame [m]
+        inertia_per_density     about that center, for a density of one [m^5]
+        mass                    empty until you give it one [kg]
+
+    Parts that you never ask for are not in the simulation. Print the layout to see every part."""
 
     def __init__(self, map_file, vehicle):
 
@@ -48,25 +50,42 @@ class Layout:
         return "\n".join(lines)
 
 
+    def slices(self, path):
+        """The same part cut across the x axis, from aft to fore.
+
+        This is how a part is spread out along the vehicle, which is what a fluid level or a beam
+        needs. Slice i is between edges i and i + 1. These are fixed, so they are not States."""
+
+        i = self._find(path)
+
+        return {
+            "edges": self.data["slice_edges"][i],
+            "volumes": self.data["slice_volumes"][i],
+            "centers": self.data["slice_centers"][i],
+            "inertias_per_density": self.data["slice_inertias_per_density"][i],
+        }
+
+
     def _make_part(self, path):
+
+        i = self._find(path)
+
+        part = Component(path, self.vehicle)
+
+        part.volume = State(float(self.data["volume"][i]))
+        part.center = StateArray([State(float(x)) for x in self.data["center"][i]])
+        part.inertia_per_density = State(self.data["inertia_per_density"][i])
+        part.mass = State().add_label(f"{path}:mass")
+
+        return part
+
+
+    def _find(self, path):
 
         if path not in self.paths:
             raise KeyError(self._not_found(path))
 
-        i = self.paths.index(path)
-        data = self.data
-
-        return Part(
-            path,
-            self.vehicle,
-            volume=float(data["volume"][i]),
-            center=StateArray([State(float(x)) for x in data["center"][i]]),
-            inertia_per_density=data["inertia_per_density"][i],
-            slice_edges=data["slice_edges"][i],
-            slice_volumes=data["slice_volumes"][i],
-            slice_centers=data["slice_centers"][i],
-            slice_inertias_per_density=data["slice_inertias_per_density"][i],
-        )
+        return self.paths.index(path)
 
 
     def _not_found(self, path):
