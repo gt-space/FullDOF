@@ -1,0 +1,69 @@
+[project]
+name = "FullDOF"
+version = "0.0.1"
+description = "Python-native 6DOF flight simulation for any vehicle, solved together with its fluid systems."
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE.md"]
+authors = [
+    { name = "Saaketh Ramoju", email = "skramoju@gmail.com" }
+]
+requires-python = ">=3.11"
+
+keywords = [
+    "6dof",
+    "flight-simulation",
+    "flight-dynamics",
+    "trajectory",
+    "rocket",
+    "rocketry",
+    "aerospace",
+    "aerodynamics",
+    "propulsion",
+    "fluid-network",
+    "monte-carlo",
+    "transient-simulation",
+    "simulation",
+    "engineering",
+    "scientific-computing",
+]
+
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Education",
+    "Intended Audience :: Developers",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+]
+
+dependencies = [
+    "fullflow>=5.0.1",
+    "fullplot>=2.0.1",
+    "numpy>=1.26",
+    "scipy>=1.11",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.18,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+source-include = [
+    "CHANGELOG.md",
+]
+source-exclude = [".DS_Store"]
+
+[dependency-groups]
+dev = [
+    "build>=1.2",
+    "twine>=5.0",
+    "pytest>=8.0",
+]
