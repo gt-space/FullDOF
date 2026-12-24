@@ -1,4 +1,3 @@
-import numpy as np
 from fullflow import (
     Component,
     Network,
@@ -31,16 +30,18 @@ class Stage(Component):
 
     def evaluate_states(self):
 
+        previous = self.previous
         started = 1.0 if self.start.value >= 0.5 else self.started.previous
 
         self.started.value = started
-        self.previous.stopped.value = started
+        previous.stopped.value = started
 
+        # Until they fly, the bodies move along with the previous one
         for body in self.bodies:
-            body.riding.value = 1.0 - started
-            body.ride.value = np.concatenate((
-                self.previous.position.value,
-                self.previous.velocity.value,
-                self.previous.attitude.value,
-                self.previous.angular_velocity.value,
-            ))
+            body.flying.value = started
+            body.held_momentum.value = body.integrated(
+                previous.position.value,
+                previous.velocity.value,
+                previous.attitude.value,
+                previous.angular_velocity.value,
+            )
