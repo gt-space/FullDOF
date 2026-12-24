@@ -19,14 +19,15 @@ test.py
 
 
 # Local/generated engineering files
-*.h5
-*.hdf5
 !/examples/maps/
 !/examples/maps/**/*.h5
 !/examples/maps/**/*.hdf5
+*.h5
+*.hdf5
 *.png
 *.jpg
 *.jpeg
 *.pdf
 *.json
+*.csv
 *.step
