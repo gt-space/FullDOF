@@ -6,37 +6,40 @@ import h5py
 import numpy as np
 
 
-MILLIMETER = 1e-3       # STEP files are read in millimeters
+MILLIMETER = 1e-3           # STEP files are read in millimeters
+SLICES = 500                # along the whole vehicle
 
 
 class LayoutGenerator:
-    """Reads every part in a STEP file and saves its shape to a map, for a Layout to use.
+    """Reads the shape of every part in a STEP file and saves it to a map, for a Layout to use.
 
     Use it once each time the CAD changes. It is the only thing that needs the CAD reader, so the
     map works anywhere.
 
-    The body frame can be anything fixed to the structure. The origin is where it sits in the CAD
-    [m], and the x and y axes are the directions they point in the CAD. The z axis follows from
-    those two.
+    Containers are the names of solids that stand for the inside of a tank. They are empty space
+    and not parts, so they never have a mass.
 
-    Every part is also cut into slices across the x axis. Parts with the same path are saved
-    together as one."""
+    The body frame has its origin at the very tip of the nose, with x pointing out of it. If the
+    CAD is not drawn that way, the origin is where the tip is in the CAD [m], and the x and y axes
+    are the directions they point in the CAD. The z axis follows from those two.
+
+    Parts with the same path are saved together as one."""
 
     def __init__(
         self,
         step_file,
         map_file,
+        containers=(),
         origin=(0.0, 0.0, 0.0),
         x_axis=(1.0, 0.0, 0.0),
         y_axis=(0.0, 1.0, 0.0),
-        slices=50,
     ):
         self.step_file = Path(step_file)
         self.map_file = Path(map_file)
+        self.containers = tuple(containers)
         self.origin = np.asarray(origin, dtype=float)
         self.x_axis = np.asarray(x_axis, dtype=float)
         self.y_axis = np.asarray(y_axis, dtype=float)
-        self.slices = slices
 
         self._save(self._read())
 
@@ -58,12 +61,12 @@ class LayoutGenerator:
 
         to_body = self._to_body()
         leaves = import_step(self.step_file).leaves
-        names = [[node.label.replace("/", "-") or "Unnamed" for node in leaf.path] for leaf in leaves]
+        names = [[node.label.replace("/", "-").strip() or "Unnamed" for node in leaf.path] for leaf in leaves]
 
         # Paths leave out the assemblies that everything is in, since those are the whole vehicle
         shared = len(commonprefix([name[:-1] for name in names]))
 
-        parts = {}
+        shapes = {}
 
         for leaf, name in zip(leaves, names):
 
@@ -79,12 +82,17 @@ class LayoutGenerator:
             if not solid.is_valid or solid.volume <= 0.0:
                 raise ValueError(f"{path} is not a valid solid in {self.step_file.name}. Export it again.")
 
-            parts.setdefault(path, []).append(solid)
+            shapes.setdefault(path, []).append(solid)
 
-        if not parts:
+        if not shapes:
             raise ValueError(f"{self.step_file.name} has no solids in it")
 
-        return parts
+        missing = set(self.containers) - {path.split("/")[-1] for path in shapes}
+
+        if missing:
+            raise ValueError(f"{self.step_file.name} has no container called: {', '.join(sorted(missing))}")
+
+        return shapes
 
 
     def _to_body(self):
@@ -104,34 +112,55 @@ class LayoutGenerator:
 
 
     # ---- Map File ---- #
-    def _save(self, parts):
+    def _save(self, shapes):
 
-        columns = {}
+        boxes = {path: [solid.bounding_box() for solid in solids] for path, solids in shapes.items()}
+        every_box = [box for group in boxes.values() for box in group]
 
-        for number, (path, solids) in enumerate(parts.items(), start=1):
+        # Every part is cut at the same places along the vehicle
+        edges = np.linspace(
+            min(box.min.X for box in every_box),
+            max(box.max.X for box in every_box),
+            SLICES + 1,
+        )
 
-            print(f"\rMeasuring part {number} of {len(parts)}", end="", flush=True)
+        tables = {"parts": {}, "containers": {}, "slices": {}}
 
-            volume, center, inertia = combine(*zip(*[measure(solid) for solid in solids]))
+        for number, (path, solids) in enumerate(shapes.items(), start=1):
 
-            row = {
-                "path": path,
-                "count": len(solids),
-                "volume": volume,
-                "center": center,
-                "inertia_per_density": inertia,
-                **self._slice(solids),
-            }
+            print(f"\rMeasuring {number} of {len(shapes)}", end="", flush=True)
 
-            for name, value in row.items():
-                columns.setdefault(name, []).append(value)
+            volume, center, inertia = combine([measure(solid) for solid in solids])
+            table = "containers" if path.split("/")[-1] in self.containers else "parts"
+
+            add_row(
+                tables[table],
+                path=path,
+                count=len(solids),
+                volume=volume,
+                center=center,
+                inertia_per_density=inertia,
+            )
+
+            for aft, fore, (volume, center, inertia) in cut(solids, boxes[path], edges):
+                add_row(
+                    tables["slices"],
+                    path=path,
+                    aft=aft * MILLIMETER,
+                    fore=fore * MILLIMETER,
+                    volume=volume,
+                    center=center,
+                    inertia_per_density=inertia,
+                )
 
         self.map_file.parent.mkdir(parents=True, exist_ok=True)
 
         with h5py.File(self.map_file, "w") as file:
 
-            for name, column in columns.items():
-                file[name] = column
+            for name, columns in tables.items():
+                table = file.create_group(name)
+                for column, values in columns.items():
+                    table[column] = values
 
             file.attrs["step_file"] = self.step_file.name
             file.attrs["step_file_sha256"] = sha256(self.step_file.read_bytes()).hexdigest()
@@ -140,49 +169,49 @@ class LayoutGenerator:
             file.attrs["y_axis"] = self.y_axis
             file.attrs["units"] = "m, m^3, and m^5 for inertia per density"
 
-        print(f"\rWrote {len(parts)} parts to {self.map_file}")
+        parts, containers = len(tables["parts"].get("path", [])), len(tables["containers"].get("path", []))
+        print(f"\rWrote {parts} parts and {containers} containers to {self.map_file}")
 
 
-    def _slice(self, solids):
-        """Cut the solids at one path into slices, from aft to fore."""
+# ---- One More Row in a Table ---- #
+def add_row(table, **row):
+    for column, value in row.items():
+        table.setdefault(column, []).append(value)
 
-        from build123d import Box, Pos
 
-        boxes = [solid.bounding_box() for solid in solids]
-        edges = np.linspace(min(box.min.X for box in boxes), max(box.max.X for box in boxes), self.slices + 1)
+# ---- The Solids at One Path, Cut Across the x Axis, From Aft to Fore ---- #
+def cut(solids, boxes, edges):
 
-        volumes, centers, inertias = [], [], []
+    from build123d import Box, Pos
 
-        for aft, fore in zip(edges[:-1], edges[1:]):
+    slices = []
 
-            pieces = []
+    for aft, fore in zip(edges[:-1], edges[1:]):
 
-            for solid, box in zip(solids, boxes):
+        pieces = []
 
-                # Wide enough to cover the solid, which can be off to the side
-                middle = box.center()
-                slab = Pos((aft + fore) / 2, middle.Y, middle.Z) * Box(fore - aft, 2 * box.size.Y, 2 * box.size.Z)
+        for solid, box in zip(solids, boxes):
 
-                piece = solid & slab
+            if box.max.X <= aft or box.min.X >= fore:
+                continue
 
-                if piece and piece.volume > 0.0:
-                    pieces.append(measure(piece))
+            # Small parts often fit in one slice, and then there is nothing to cut
+            if box.min.X >= aft and box.max.X <= fore:
+                pieces.append(measure(solid))
+                continue
 
-            if pieces:
-                volume, center, inertia = combine(*zip(*pieces))
-            else:
-                volume, center, inertia = 0.0, np.array([(aft + fore) / 2 * MILLIMETER, 0.0, 0.0]), np.zeros((3, 3))
+            # Wide enough to cover the solid, which can be off to the side
+            middle = box.center()
+            slab = Pos((aft + fore) / 2, middle.Y, middle.Z) * Box(fore - aft, 2 * box.size.Y, 2 * box.size.Z)
+            piece = solid & slab
 
-            volumes.append(volume)
-            centers.append(center)
-            inertias.append(inertia)
+            if piece and piece.volume > 1e-9 * solid.volume:
+                pieces.append(measure(piece))
 
-        return {
-            "slice_edges": edges * MILLIMETER,
-            "slice_volumes": volumes,
-            "slice_centers": centers,
-            "slice_inertias_per_density": inertias,
-        }
+        if pieces:
+            slices.append((aft, fore, combine(pieces)))
+
+    return slices
 
 
 # ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
@@ -198,13 +227,13 @@ def measure(solid):
 
 
 # ---- The Same for Several Solids Together ---- #
-def combine(volumes, centers, inertias):
+def combine(measured):
 
-    volume = sum(volumes)
-    center = sum(v * c for v, c in zip(volumes, centers)) / volume
+    volume = sum(v for v, _, _ in measured)
+    center = sum(v * c for v, c, _ in measured) / volume
     inertia = np.zeros((3, 3))
 
-    for v, c, i in zip(volumes, centers, inertias):
+    for v, c, i in measured:
         offset = c - center
         inertia += i + v * (offset @ offset * np.eye(3) - np.outer(offset, offset))
 

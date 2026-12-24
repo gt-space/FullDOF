@@ -6,57 +6,45 @@ from fullflow import (
     StateArray,
 )
 
+from fulldof.Vector import vector
+
 
 class Inertia(Component):
-    """Mass, center of gravity and inertia of the whole vehicle.
+    """Mass, center of gravity and inertia of the whole vehicle, at this moment.
 
-    The dry values are for everything that does not change. The parts are added to them, and can be
-    anything with a mass, volume, center and inertia_per_density, so leave those out of the dry
-    values. Either one can be left out.
+    The masses are a list of anything with a mass, center_of_gravity and inertia, such as a Layout,
+    a draining tank or a payload. Any of them can change during the flight.
 
-    Centers of gravity are in the body frame [m]. Each inertia is about its own center of gravity,
+    The center of gravity is in the body frame [m]. Each inertia is about its own center of gravity,
     in body axes [kg m^2]."""
 
     def __init__(
         self,
         name: str,
         network: Network,
-        dry_mass: State = 0.0,
-        dry_center_of_gravity: StateArray = (0.0, 0.0, 0.0),
-        dry_inertia: State = 0.0,
-        parts: list[Component] = (),
+        masses: list[Component],
         mass: State = None,
         center_of_gravity: StateArray = None,
         inertia: State = None,
     ):
+        center_of_gravity = vector(center_of_gravity)
         self.setup()
 
     def evaluate_states(self):
 
-        dry_mass = self.dry_mass.value
-        dry_center = np.asarray(self.dry_center_of_gravity.value)
+        mass = 0.0
+        first_moment = np.zeros(3)
 
-        # ---- Mass and Center of Gravity ---- #
-        mass = dry_mass
-        first_moment = dry_mass * dry_center
-
-        for part in self.parts:
-            mass = mass + part.mass.value
-            first_moment = first_moment + part.mass.value * np.asarray(part.center.value)
-
-        if not mass > 0.0:
-            raise ValueError(f"{self.network.name} has no mass. Give {self.name} a dry mass or some parts.")
+        for item in self.masses:
+            mass = mass + item.mass.value
+            first_moment = first_moment + item.mass.value * item.center_of_gravity.value
 
         center_of_gravity = first_moment / mass
+        inertia = np.zeros((3, 3))
 
-        # ---- Inertia ---- #
-        offset = dry_center - center_of_gravity
-        inertia = np.zeros((3, 3)) + self.dry_inertia.value + offset_inertia(dry_mass, offset)
-
-        for part in self.parts:
-            density = part.mass.value / part.volume.value
-            offset = np.asarray(part.center.value) - center_of_gravity
-            inertia = inertia + density * part.inertia_per_density.value + offset_inertia(part.mass.value, offset)
+        for item in self.masses:
+            offset = item.center_of_gravity.value - center_of_gravity
+            inertia = inertia + item.inertia.value + offset_inertia(item.mass.value, offset)
 
         self.mass.value = mass
         self.center_of_gravity.value = center_of_gravity

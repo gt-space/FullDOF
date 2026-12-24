@@ -71,3 +71,10 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 | [ ] | **7** | Launch and wind | Environment, Sequences | RocketPy with a rail and wind | Clear change |
 | [ ] | **8** | Uncertainty | MonteCarlo | Any run replays exactly | Same nominal flight |
 | [ ] | **Later** | Slosh, structures, parachute | Commodities, Structures, Loads | - | - |
+
+---
+
+## Waiting on FullFlow 5.0.2
+
+- [ ] Remove `src/fulldof/Vector.py` and the calls to `vector(...)`. They turn three numbers into a `StateArray`, which FullFlow should do by itself for every constructor input that is written as a `StateArray`.
+- [ ] Change `fullflow>=5.0.1` to `fullflow>=5.0.2` in `pyproject.toml`.

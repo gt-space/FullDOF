@@ -1,100 +1,221 @@
 from difflib import get_close_matches
 
 import h5py
-from fullflow import Component, State, StateArray
+import numpy as np
+from fullflow import (
+    Component,
+    Network,
+    State,
+    StateArray,
+)
+
+from fulldof.Vector import vector
+
+from .BillOfMaterials import read_bill_of_materials
+from .Inertia import offset_inertia
 
 
-class Layout:
-    """Every part of a vehicle, from a map made by a LayoutGenerator.
+class Layout(Component):
+    """Every fixed part of a vehicle, and what they add up to.
+
+    The map comes from a LayoutGenerator and has the shapes. The bill of materials is a CSV from the
+    CAD, and has the material and mass of one of each part.
 
     Get a part by its path, such as layout["Fin Can/Boattail"]. It is a component that is added to
-    the vehicle the first time you ask for it, with these States:
+    the vehicle the first time you ask for it, with these on it:
 
-        volume                  [m^3]
-        center                  center of its volume, in the body frame [m]
-        inertia_per_density     about that center, for a density of one [m^5]
-        mass                    empty until you give it one [kg]
+        volume      [m^3]
+        center      center of its volume, in the body frame [m]
+        mass        [kg]
+        inertia     about its center, in body axes [kg m^2]. This follows the mass.
+        material    its name in the CAD
 
-    Parts that you never ask for are not in the simulation. Print the layout to see every part."""
+    A container only has a volume and a center. Print the layout to see everything in it.
 
-    def __init__(self, map_file, vehicle):
+    The unmodeled mass is whatever the CAD leaves out, such as paint, glue and wiring. It is spread
+    out in the same way as the parts, and the offset moves it away from their center of gravity.
 
-        self.map_file = map_file
-        self.vehicle = vehicle
-        self.parts = {}     # the ones that have been asked for
+    The mass, center of gravity and inertia are for all of it together."""
 
-        with h5py.File(map_file, "r") as file:
-            self.paths = [path.decode() for path in file["path"][()]]
-            self.data = {name: file[name][()] for name in file if name != "path"}
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        map_file: str,
+        bill_of_materials: str,
+        unmodeled_mass: State = 0.0,
+        unmodeled_mass_offset: StateArray = (0.0, 0.0, 0.0),
+        mass: State = None,
+        center_of_gravity: StateArray = None,
+        inertia: State = None,
+    ):
+        unmodeled_mass_offset = vector(unmodeled_mass_offset)
+        center_of_gravity = vector(center_of_gravity)
+        self.setup()
+
+        self._read(map_file, bill_of_materials)
+        self.evaluate_states()      # so that the totals can be read right away
 
 
+    # ---- Parts ---- #
     def __getitem__(self, path):
 
-        if path not in self.parts:
-            self.parts[path] = self._make_part(path)
+        if path not in self._components:
 
-        return self.parts[path]
+            if path in self._parts["path"]:
+                self._components[path] = self._make_part(path)
+                self._add_up_the_rest()
+            elif path in self._containers["path"]:
+                self._components[path] = self._make_container(path)
+            else:
+                raise KeyError(self._not_found(path))
+
+        return self._components[path]
 
 
     def __str__(self):
 
-        width = max(len(path) for path in self.paths)
-        lines = [f"{'Part':<{width}}  {'Count':>5}  {'Volume [L]':>10}  {'Center [m]':>28}"]
+        parts, containers = self._parts, self._containers
+        width = max(len(path) for path in parts["path"] + containers["path"])
+        wide = max(len(material) for material in parts["material"] + ["Material"])
 
-        for path, count, volume, center in zip(
-            self.paths, self.data["count"], self.data["volume"], self.data["center"]
+        lines = [f"{'Part':<{width}}  {'Count':>5}  {'Material':<{wide}}  {'Mass [kg]':>9}  {'Center [m]':>26}"]
+
+        for path, count, material, mass, center in zip(
+            parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"]
         ):
-            x, y, z = center.round(4) + 0.0     # no negative zeros
-            lines.append(f"{path:<{width}}  {count:>5}  {volume * 1000.0:>10.4f}  {x:>10.4f}{y:>9.4f}{z:>9.4f}")
+            if path in self._components:
+                mass, center = self._components[path].mass.value, self._components[path].center.value
 
-        return "\n".join(lines)
+            lines.append(f"{path:<{width}}  {count:>5}  {material:<{wide}}  {mass:>9.3f}  {as_text(center)}")
+
+        if containers["path"]:
+            lines += ["", f"{'Container':<{width}}  {'':>5}  {'':<{wide}}  {'Volume [L]':>9}"]
+
+        for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
+            lines.append(f"{path:<{width}}  {'':>5}  {'':<{wide}}  {volume * 1000.0:>9.3f}  {as_text(center)}")
+
+        self.evaluate_states()
+        moments = "  ".join(f"{moment:.2f}" for moment in np.diag(self.inertia.value))
+
+        return "\n".join(lines + [
+            "",
+            f"Unmodeled mass      {self.unmodeled_mass.value:.3f} kg",
+            f"Mass                {self.mass.value:.3f} kg",
+            f"Center of gravity   {as_text(self.center_of_gravity.value).strip()} m",
+            f"Inertia             {moments} kg m^2",
+        ])
 
 
-    def slices(self, path):
-        """The same part cut across the x axis, from aft to fore.
+    # ---- Totals ---- #
+    def evaluate_states(self):
 
-        This is how a part is spread out along the vehicle, which is what a fluid level or a beam
-        needs. Slice i is between edges i and i + 1. These are fixed, so they are not States."""
+        # Parts that were never asked for do not change, so they are already added up
+        mass = self._rest_mass
+        first_moment = self._rest_first_moment
+        inertia_about_origin = self._rest_inertia
 
-        i = self._find(path)
+        for part in self._live_parts:
+            center = part.center.value
+            mass = mass + part.mass.value
+            first_moment = first_moment + part.mass.value * center
+            inertia_about_origin = inertia_about_origin + part.inertia.value + offset_inertia(part.mass.value, center)
 
-        return {
-            "edges": self.data["slice_edges"][i],
-            "volumes": self.data["slice_volumes"][i],
-            "centers": self.data["slice_centers"][i],
-            "inertias_per_density": self.data["slice_inertias_per_density"][i],
-        }
+        center_of_gravity = first_moment / mass
+        inertia = inertia_about_origin - offset_inertia(mass, center_of_gravity)
+
+        # Spread like the parts, so it adds to the inertia in the same proportion
+        unmodeled_mass = self.unmodeled_mass.value
+        offset = self.unmodeled_mass_offset.value
+        total = mass + unmodeled_mass
+
+        self.mass.value = total
+        self.center_of_gravity.value = center_of_gravity + unmodeled_mass / total * offset
+        self.inertia.value = inertia * total / mass + offset_inertia(mass * unmodeled_mass / total, offset)
 
 
+    def _add_up_the_rest(self):
+        """Add up every part that has not been asked for, about the origin."""
+
+        parts = self._parts
+        rest = [i for i, path in enumerate(parts["path"]) if path not in self._components]
+
+        self._live_parts = [self._components[path] for path in parts["path"] if path in self._components]
+        self._rest_mass = float(sum(parts["mass"][i] for i in rest))
+        self._rest_first_moment = np.zeros(3)
+        self._rest_inertia = np.zeros((3, 3))
+
+        for i in rest:
+            mass, center = parts["mass"][i], parts["center"][i]
+            density = mass / parts["volume"][i]
+            self._rest_first_moment += mass * center
+            self._rest_inertia += density * parts["inertia_per_density"][i] + offset_inertia(mass, center)
+
+
+    # ---- Making Components ---- #
     def _make_part(self, path):
 
-        i = self._find(path)
+        parts = self._parts
+        i = parts["path"].index(path)
 
-        part = Component(path, self.vehicle)
+        part = Component(path, self.network)
 
-        part.volume = State(float(self.data["volume"][i]))
-        part.center = StateArray([State(float(x)) for x in self.data["center"][i]])
-        part.inertia_per_density = State(self.data["inertia_per_density"][i])
-        part.mass = State().add_label(f"{path}:mass")
+        part.volume = State(float(parts["volume"][i]))
+        part.center = vector(parts["center"][i])
+        part.mass = State(parts["mass"][i])
+        part.inertia = State()
+        part.inertia <<= part.mass * (parts["inertia_per_density"][i] / parts["volume"][i])
+        part.material = parts["material"][i]
 
         return part
 
 
-    def _find(self, path):
+    def _make_container(self, path):
 
-        if path not in self.paths:
-            raise KeyError(self._not_found(path))
+        i = self._containers["path"].index(path)
 
-        return self.paths.index(path)
+        container = Component(path, self.network)
+
+        container.volume = State(float(self._containers["volume"][i]))
+        container.center = vector(self._containers["center"][i])
+
+        return container
+
+
+    # ---- Reading Files ---- #
+    def _read(self, map_file, bill_of_materials):
+
+        with h5py.File(map_file, "r") as file:
+            self._parts = read_table(file["parts"])
+            self._containers = read_table(file["containers"])
+            self._slices = read_table(file["slices"])
+
+        listed = read_bill_of_materials(bill_of_materials)
+        names = [path.split("/")[-1] for path in self._parts["path"]]
+        missing = sorted({name for name in names if listed.get(name, (None, ""))[0] is None})
+
+        if missing:
+            raise ValueError(f"These parts have no mass in {bill_of_materials}: {', '.join(missing)}")
+
+        self._parts["mass"] = [listed[name][0] * int(n) for name, n in zip(names, self._parts["count"])]
+        self._parts["material"] = [listed[name][1] for name in names]
+
+        if not sum(self._parts["mass"]) > 0.0:
+            raise ValueError(f"Every part in {bill_of_materials} has a mass of zero")
+
+        self._components = {}       # the ones that have been asked for
+        self._add_up_the_rest()
 
 
     def _not_found(self, path):
 
-        inside = [p for p in self.paths if p.startswith(f"{path}/")]
-        same_name = [p for p in self.paths if p.split("/")[-1] == path]
-        close = inside or same_name or get_close_matches(path, self.paths)
+        paths = self._parts["path"] + self._containers["path"]
 
-        message = f"{self.map_file} has no part at {path!r}."
+        inside = [p for p in paths if p.startswith(f"{path}/")]
+        same_name = [p for p in paths if p.split("/")[-1] == path]
+        close = inside or same_name or get_close_matches(path, paths)
+
+        message = f"There is no part at {path!r}."
 
         if inside:
             message += " That is an assembly, and it has: "
@@ -102,3 +223,21 @@ class Layout:
             message += " Did you mean: "
 
         return message + ", ".join(close)
+
+
+# ---- One Table of the Map ---- #
+def read_table(group):
+
+    table = {column: group[column][()] for column in group}
+    table["path"] = [path.decode() for path in table.get("path", [])]
+
+    for column in ("volume", "center"):
+        table.setdefault(column, [])
+
+    return table
+
+
+# ---- Three Numbers in a Row, With No Negative Zeros ---- #
+def as_text(values):
+    x, y, z = np.round(values, 4) + 0.0
+    return f"{x:>8.4f} {y:>8.4f} {z:>8.4f}"
