@@ -28,10 +28,10 @@ class Layout(Component):
     network the first time you ask for it. Its mass can be changed, and it can be turned or slid
     during a run. The totals follow.
 
-    A container only has a volume and a center. Print the layout to see everything in it.
+    Use add() for a mass that the CAD leaves out. It becomes a part like the others. The path of
+    every part is in layout.parts.
 
-    The unmodeled mass is whatever the CAD leaves out. It is spread
-    out in the same way as the parts, and the offset moves it away from their center of gravity.
+    A container only has a volume and a center. Print the layout to see everything in it.
 
     The mass, center of gravity and inertia are for all of it together. The first moment rate and
     the internal angular momentum come from parts that are moving, and are zero otherwise."""
@@ -42,8 +42,6 @@ class Layout(Component):
         network: Network,
         map_file: str,
         bill_of_materials: str,
-        unmodeled_mass: State = 0.0,
-        unmodeled_mass_offset: StateArray[3] = (0.0, 0.0, 0.0),
         mass: State = None,
         center_of_gravity: StateArray[3] = None,
         inertia: StateArray[3, 3] = None,
@@ -57,6 +55,44 @@ class Layout(Component):
 
 
     # ---- Parts ---- #
+    @property
+    def parts(self):
+        """The path of every part."""
+        return list(self._parts["path"])
+
+
+    def add(self, path: str, mass: State, center: StateArray[3], inertia_per_mass: State = np.zeros((3, 3))):
+        """Add a mass that is not in the CAD, under any path that is not taken.
+
+        The mass [kg] is at the center, in the body frame [m]. It is a single point unless it has an
+        inertia per mass [m^2], which is about its own center in body axes."""
+
+        if path in self._parts["path"] or path in self._containers["path"]:
+            raise ValueError(f"{self.name} already has {path!r}")
+
+        part = Part(
+            f"{self.name}/{path}",
+            self.network,
+            volume=0.0,
+            center=center,
+            inertia_per_mass=inertia_per_mass,
+            material="",
+            mass=mass,
+        )
+        part.place()        # so that it can be read right away
+
+        row = {"path": path, "count": 1, "material": "", "volume": 0.0, "mass": part.mass.value, "center": part.center.value}
+
+        for column, value in row.items():
+            self._parts[column].append(value)
+
+        self._components[path] = part
+        self._add_up_the_rest()
+        self._add_up()
+
+        return part
+
+
     def __getitem__(self, path):
 
         if path not in self._components:
@@ -94,9 +130,12 @@ class Layout(Component):
         table = new_table(f"{self.network.name} Parts", "Part", "Count", "Material", "Mass [kg]", "x [m]", "y [m]", "z [m]")
         assembly = None
 
-        for path, count, material, mass, center in zip(
-            parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"]
-        ):
+        rows = zip(parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"])
+        assemblies = [path.split("/")[0] for path in parts["path"]]
+
+        # An added part goes with the others in its assembly
+        for path, count, material, mass, center in sorted(rows, key=lambda row: assemblies.index(row[0].split("/")[0])):
+
             if path in self._components:
                 self._components[path].place()
                 mass = self._components[path].mass.value
@@ -110,8 +149,8 @@ class Layout(Component):
 
             table.add_row(path_text(path), str(count), material, f"{mass:.3f}", *position_text(center))
 
-        # Some CAD programs give a part a made up mass until it has a material
-        if "" in parts["material"]:
+        # Some CAD programs give a part a made up mass until it has a material. Added ones have no volume.
+        if any(volume and not material for volume, material in zip(parts["volume"], parts["material"])):
             table.caption = "Some parts have no material. Check that their masses are right."
 
         return table
@@ -133,7 +172,6 @@ class Layout(Component):
         self._add_up()
 
         table = new_table(f"{self.network.name} Totals", "", "", "x", "y", "z")
-        table.add_row(Text("Unmodeled mass [kg]"), f"{self.unmodeled_mass.value:.3f}")
         table.add_row(Text("Mass [kg]"), f"{self.mass.value:.3f}")
         table.add_row(Text("Center of gravity [m]"), "", *position_text(self.center_of_gravity.value))
         table.add_row(Text("Inertia [kg m^2]"), "", *(f"{moment:.2f}" for moment in np.diag(self.inertia.value)))
@@ -148,14 +186,13 @@ class Layout(Component):
 
         first_moment_rate = np.zeros(3)
         internal_angular_momentum = np.zeros(3)
-        mass = self.mass.value - self.unmodeled_mass.value
 
         for part in self._live_parts:
             first_moment_rate = first_moment_rate + part.first_moment_rate.value
             internal_angular_momentum = internal_angular_momentum + part.internal_angular_momentum.value
 
-        self.first_moment_rate.value = self.mass.value / mass * first_moment_rate
-        self.internal_angular_momentum.value = self.mass.value / mass * internal_angular_momentum
+        self.first_moment_rate.value = first_moment_rate
+        self.internal_angular_momentum.value = internal_angular_momentum
 
 
     def _add_up(self):
@@ -172,16 +209,10 @@ class Layout(Component):
             inertia_about_origin = inertia_about_origin + part.inertia.value + offset_inertia(part.mass.value, center)
 
         center_of_gravity = first_moment / mass
-        inertia = inertia_about_origin - offset_inertia(mass, center_of_gravity)
 
-        # Spread like the parts, so it adds to the inertia in the same proportion
-        unmodeled_mass = self.unmodeled_mass.value
-        offset = self.unmodeled_mass_offset.value
-        total = mass + unmodeled_mass
-
-        self.mass.value = total
-        self.center_of_gravity.value = center_of_gravity + unmodeled_mass / total * offset
-        self.inertia.value = inertia * total / mass + offset_inertia(mass * unmodeled_mass / total, offset)
+        self.mass.value = mass
+        self.center_of_gravity.value = center_of_gravity
+        self.inertia.value = inertia_about_origin - offset_inertia(mass, center_of_gravity)
 
 
     def _add_up_the_rest(self):
@@ -279,7 +310,7 @@ class Layout(Component):
 # ---- One Table of the Map ---- #
 def read_table(group):
 
-    table = {column: group[column][()] for column in group}
+    table = {column: list(group[column][()]) for column in group}
     table["path"] = [path.decode() for path in table.get("path", [])]
 
     for column in ("volume", "center"):
