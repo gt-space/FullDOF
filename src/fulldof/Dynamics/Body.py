@@ -22,6 +22,7 @@ class Body(Component):
     velocity            of the body origin, in the launch frame [m/s]
     attitude            quaternion from body axes to launch axes, scalar first
     angular_velocity    in body axes [rad/s]
+    free                1 lets the loads move it, and 0 holds it still. A Stage sets this for its bodies.
 
     Worked out from those:
 
@@ -41,19 +42,19 @@ class Body(Component):
         velocity: StateArray[3] = (0.0, 0.0, 0.0),
         attitude: StateArray[4] = (1.0, 0.0, 0.0, 0.0),
         angular_velocity: StateArray[3] = (0.0, 0.0, 0.0),
+        free: State = 1.0,
         velocity_body: StateArray[3] = None,
         body_to_launch: StateArray[3, 3] = None,
         center_of_gravity_position: StateArray[3] = None,
         integrated: StateArray[13] = None,
         staged: State = None,
-        waiting: State = 0.0,
         stopped: State = 0.0,
     ):
         self.setup()
 
     @property
     def ignored_export_attributes(self):
-        return {"integrated", "staged", "waiting", "stopped"}
+        return {"integrated", "staged", "stopped"}
 
 
     def evaluate_states(self):
@@ -78,9 +79,9 @@ class Body(Component):
 
 
     def held_rate(self):
-        """What makes the body move along with another one before its stage, and stay still after it."""
+        """What keeps the body still, or moving along with another one until its stage starts."""
 
-        if self.waiting.value > 0.5:
+        if self.staged.is_assigned and self.stopped.value < 0.5:
             held = self.staged.value
         else:
             held = self.integrated_from(
@@ -98,10 +99,10 @@ class Body(Component):
     @property
     def dynamics(self):
 
-        if self.waiting.value > 0.5 or self.stopped.value > 0.5:
-            rate = self.held_rate()
-        else:
+        if self.free.value > 0.5 and self.stopped.value < 0.5:
             rate = np.concatenate((momentum_rate(self), placement_rate(self)))
+        else:
+            rate = self.held_rate()
 
         return (
             [(self.velocity[i], self.integrated[i], rate[i]) for i in range(3)]

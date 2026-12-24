@@ -38,7 +38,7 @@ class Stage(Component):
 
         # Until then, the bodies move along with the previous one
         for body in self.bodies:
-            body.waiting.value = 1.0 - started
+            body.free.value = started
             body.staged.value = body.integrated_from(
                 previous.position.value,
                 previous.velocity.value,

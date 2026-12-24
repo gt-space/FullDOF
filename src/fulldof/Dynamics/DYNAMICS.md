@@ -9,7 +9,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 - [Kinetics](#kinetics)
 - [Kinematics](#kinematics)
 - [How it is solved](#how-it-is-solved)
-- [Changing stage](#changing-stage)
+- [Holding a body, and changing stage](#holding-a-body-and-changing-stage)
 - [Adding a load](#adding-a-load)
 - [What it assumes](#what-it-assumes)
 
@@ -150,20 +150,21 @@ The acceleration of the body origin is `velocity.derivative`. It includes mass t
 Solve with `accuracy=`. FullFlow then picks its own steps. With a fixed step, the error only halves when the step does, and swinging motion dies out faster than it should.
 
 
-## Changing Stage
+## Holding a Body, and Changing Stage
 
-Before a `Stage` starts, each of its bodies moves along with the previous one. After it starts, the previous body stays still. In both cases the loads are replaced by whatever gives the body the thirteen numbers it has to have:
+When `free` is 0, the loads do not move the body. They are replaced by whatever gives it the thirteen numbers it has to have:
 
 $$\frac{(\text{numbers it has to have}) - (\text{numbers it had})}{\Delta t}$$
 
 | Body | Numbers it has to have |
 |---|---|
-| Waiting for its stage | The motion of the previous body, with its own mass |
-| Stopped by a stage | The motion it had |
+| Held by itself | The motion it had, so it stays still |
+| Waiting for its `Stage` | The motion of the previous body, with its own mass |
+| Stopped by a `Stage` | The motion it had |
 
-When the stage starts, each body already has the right momentum for its own mass, so nothing jumps.
+When a stage starts, each of its bodies already has the right momentum for its own mass, so nothing jumps.
 
-`Stage` sets `waiting`, `stopped` and `staged` for this. A body that is not in a `Stage` never uses them, and only its loads move it. Something that holds a body in place is a load too.
+`Stage` sets `free`, `staged` and `stopped`.
 
 
 ## Adding a Load
