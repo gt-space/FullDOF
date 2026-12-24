@@ -19,18 +19,18 @@ from .Part import Part
 
 
 class Layout(Component):
-    """Every fixed part of a vehicle, and what they add up to.
+    """Every part of a design, and what they add up to.
 
     The map comes from a LayoutGenerator and has the shapes. The bill of materials is a CSV from the
     CAD, and has the material and mass of one of each part. The masses need units, such as 2.44 kg.
 
-    Get a part by its path, such as layout["Fin Can/Boattail"]. It is a Part, which is added to the
-    vehicle the first time you ask for it. Its mass can be changed, and it can be turned or slid
-    during the flight. The totals follow.
+    Get a part by its path, such as layout["Assembly/Part"]. It is a Part, which is added to the
+    network the first time you ask for it. Its mass can be changed, and it can be turned or slid
+    during a run. The totals follow.
 
     A container only has a volume and a center. Print the layout to see everything in it.
 
-    The unmodeled mass is whatever the CAD leaves out, such as paint, glue and wiring. It is spread
+    The unmodeled mass is whatever the CAD leaves out. It is spread
     out in the same way as the parts, and the offset moves it away from their center of gravity.
 
     The mass, center of gravity and inertia are for all of it together. The first moment rate and

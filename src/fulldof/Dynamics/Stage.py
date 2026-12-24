@@ -6,16 +6,16 @@ from fullflow import (
 
 
 class Stage(Component):
-    """One Body becoming others in the middle of a flight, such as when a booster separates.
+    """One Body becoming others in the middle of a run.
 
     previous        the Body that stops when the stage starts
-    bodies          the ones that fly on from there. Until then they ride along with it.
+    bodies          the ones that carry on from there. Until then they move along with it.
     start           the stage starts when this becomes 1, and never goes back
 
     Each body starts with the position, velocity, attitude and angular velocity of the previous one.
-    How it flies on depends on its own inertia and loads.
+    How it moves after that depends on its own inertia and loads.
 
-    The CAD of every body needs the same origin and axes, so that they line up."""
+    Every body needs the same body origin and axes, so that they line up."""
 
     def __init__(
         self,
@@ -36,7 +36,7 @@ class Stage(Component):
         self.started.value = started
         previous.stopped.value = started
 
-        # Until they fly, the bodies move along with the previous one
+        # Until then, the bodies move along with the previous one
         for body in self.bodies:
             body.flying.value = started
             body.held_momentum.value = body.integrated(

@@ -8,16 +8,16 @@ from fullflow import (
 
 
 class Inertia(Component):
-    """Mass, center of gravity and inertia of the whole vehicle, at this moment.
+    """Mass, center of gravity and inertia of several masses together, at this moment.
 
-    The masses are a list of anything with a mass, center_of_gravity and inertia, such as a Layout,
-    a draining tank or a payload. Any of them can change during the flight.
+    The masses are a list of anything with a mass, center_of_gravity and inertia, such as a Layout.
+    Any of them can change during a run.
 
     The center of gravity is in the body frame [m]. Each inertia is about its own center of gravity,
     in body axes [kg m^2].
 
     The first moment rate is how fast mass times center of gravity is changing [kg m/s], and the
-    internal angular momentum is from anything that turns or swirls inside the vehicle, about the
+    internal angular momentum is from anything that turns or swirls inside, about the
     origin [kg m^2/s]. A mass that knows these has them as first_moment_rate and
     internal_angular_momentum. For one that does not, the first is worked out from its mass and
     center of gravity, and the second is taken as zero."""

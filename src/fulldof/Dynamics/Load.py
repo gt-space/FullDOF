@@ -14,14 +14,13 @@ class Load(Component):
     position        where it acts, in the body frame [m]
     moment          any extra twist, in body axes [N m]. The one from the force acting away from
                     the center of gravity is added by the Body.
-    mass_flow       mass that leaves the vehicle there, such as exhaust [kg/s]. It is below zero
-                    for mass that comes in, such as air.
+    mass_flow       mass that leaves the body there [kg/s], or below zero for mass that comes in
 
     The force and position are three numbers each, or one row of three for every point of a load
     that is spread out. Use one State that holds an array when there are many points.
 
-    The force is still all of the thrust. The mass flow only takes away the momentum that the mass
-    had from moving along with the vehicle."""
+    The mass flow only takes away the momentum that the mass had from moving along with the body.
+    Any push from how it leaves is part of the force."""
 
     def __init__(
         self,

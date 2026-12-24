@@ -9,7 +9,7 @@ Any part can now move during a flight. Set these on it, all zero to begin with:
 | State | What it does |
 |---|---|
 | `rotation` | How far it has turned about the body x, y and z axes [rad] |
-| `pivot` | The point it turns about, from the nose tip [m] |
+| `pivot` | The point it turns about, from the body origin [m] |
 | `displacement` | How far it has slid along x, y and z [m] |
 
 ```python
@@ -44,7 +44,11 @@ Anything that moves because of its loads.
 ROCKET = Body("Rocket", VEHICLE, inertia=INERTIA, loads=[THRUST, AERO], position=..., velocity=..., attitude=..., angular_velocity=...)
 ```
 
-The position and velocity are of the nose tip, in the launch frame. Those four are the start of the flight when you give them, and the motion after that. `gravity`, `earth_rate` and `flying` are optional. The acceleration is `ROCKET.velocity.derivative`.
+The position and velocity are of the body origin, in the launch frame. Those four are the start when you give them, and the motion after that. The acceleration is `ROCKET.velocity.derivative`.
+
+Nothing acts on a body that is not in its loads. Gravity and the effects of a turning Earth are loads too, and will come from Environment.
+
+The equations are in [DYNAMICS.md](src/fulldof/Dynamics/DYNAMICS.md).
 
 ### `Stage`
 

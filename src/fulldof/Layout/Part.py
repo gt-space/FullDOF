@@ -10,7 +10,7 @@ from fulldof.Dynamics.Frames import rotation_to_angular_velocity, rotation_to_ma
 
 
 class Part(Component):
-    """One part of a Layout, which can be moved during the flight.
+    """One part of a Layout, which can be moved during a run.
 
     The volume [m^3], center [m] and material are how it was drawn. Its mass [kg] can be changed.
 

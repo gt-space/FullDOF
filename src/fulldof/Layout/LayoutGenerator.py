@@ -15,12 +15,12 @@ class LayoutGenerator:
     Use it once each time the CAD changes. It is the only thing that needs the CAD reader, so the
     map works anywhere.
 
-    Containers are the names of solids that stand for the inside of a tank. They are empty space
-    and not parts, so they never have a mass.
+    Containers are the names of solids that stand for the inside of something. They are empty
+    space and not parts, so they never have a mass.
 
-    The body frame has its origin at the very tip of the nose, with x pointing out of it. If the
-    CAD is not drawn that way, the origin is where the tip is in the CAD [m], and the x and y axes
-    are the directions they point in the CAD. The z axis follows from those two.
+    The body frame is the same as the frame of the CAD, unless you say otherwise. The origin is where
+    the body origin is in the CAD [m], and the x and y axes are the directions they point in the CAD.
+    The z axis follows from those two.
 
     Parts with the same path are saved together as one."""
 
@@ -62,7 +62,7 @@ class LayoutGenerator:
         leaves = import_step(self.step_file).leaves
         names = [[node.label.replace("/", "-").strip() or "Unnamed" for node in leaf.path] for leaf in leaves]
 
-        # Paths leave out the assemblies that everything is in, since those are the whole vehicle
+        # Paths leave out the assemblies that everything is in, since those are the whole design
         shared = len(commonprefix([name[:-1] for name in names]))
 
         shapes = {}

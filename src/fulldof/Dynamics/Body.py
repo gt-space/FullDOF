@@ -11,33 +11,26 @@ from .Kinetics import momentum_from, momentum_rate
 
 
 class Body(Component):
-    """One rigid object that moves because of its loads.
+    """A rigid object with six degrees of freedom, moved by its loads.
 
     inertia             an Inertia or a Layout
-    loads               a list of Load
+    loads               a list of Load. Nothing acts on the body that is not in it.
 
-    Where it is and how it moves. What you give these is how the flight starts:
+    Where it is and how it moves. What you give these is the start:
 
-    position            of the nose tip, in the launch frame [m]
-    velocity            of the nose tip, in the launch frame [m/s]
-    attitude            quaternion from body axes to launch axes, scalar first. It points straight
-                        up if you leave it out.
+    position            of the body origin, in the launch frame [m]
+    velocity            of the body origin, in the launch frame [m/s]
+    attitude            quaternion from body axes to launch axes, scalar first
     angular_velocity    in body axes [rad/s]
+    flying              1 lets it move and 0 holds it
 
-    What it flies in. The launch frame is fixed to the ground, with z up:
-
-    gravity             in the launch frame [m/s^2]. For an Earth that turns, include the
-                        centrifugal part.
-    earth_rate          how fast the launch frame turns, in the launch frame [rad/s]
-    flying              0 holds it still, such as on the launch pad. A Stage sets this for its bodies.
-
-    For loads and plots:
+    Worked out from those:
 
     velocity_body               in body axes [m/s]
     body_to_launch              matrix from body axes to launch axes
     center_of_gravity_position  in the launch frame [m]
 
-    The acceleration of the nose tip is velocity.derivative."""
+    The acceleration of the body origin is velocity.derivative."""
 
     def __init__(
         self,
@@ -47,10 +40,8 @@ class Body(Component):
         loads: list[Component],
         position: StateArray[3] = (0.0, 0.0, 0.0),
         velocity: StateArray[3] = (0.0, 0.0, 0.0),
-        attitude: StateArray[4] = (0.5**0.5, 0.0, -(0.5**0.5), 0.0),
+        attitude: StateArray[4] = (1.0, 0.0, 0.0, 0.0),
         angular_velocity: StateArray[3] = (0.0, 0.0, 0.0),
-        gravity: StateArray[3] = (0.0, 0.0, -9.80665),
-        earth_rate: StateArray[3] = (0.0, 0.0, 0.0),
         flying: State = 1.0,
         velocity_body: StateArray[3] = None,
         body_to_launch: StateArray[3, 3] = None,
