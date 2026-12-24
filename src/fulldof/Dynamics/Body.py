@@ -22,7 +22,6 @@ class Body(Component):
     velocity            of the body origin, in the launch frame [m/s]
     attitude            quaternion from body axes to launch axes, scalar first
     angular_velocity    in body axes [rad/s]
-    flying              1 lets it move and 0 holds it
 
     Worked out from those:
 
@@ -42,26 +41,26 @@ class Body(Component):
         velocity: StateArray[3] = (0.0, 0.0, 0.0),
         attitude: StateArray[4] = (1.0, 0.0, 0.0, 0.0),
         angular_velocity: StateArray[3] = (0.0, 0.0, 0.0),
-        flying: State = 1.0,
         velocity_body: StateArray[3] = None,
         body_to_launch: StateArray[3, 3] = None,
         center_of_gravity_position: StateArray[3] = None,
+        integrated: StateArray[13] = None,
+        staged: State = None,
+        waiting: State = 0.0,
         stopped: State = 0.0,
-        momentum: StateArray[13] = None,
-        held_momentum: State = None,
     ):
         self.setup()
 
     @property
     def ignored_export_attributes(self):
-        return {"stopped", "momentum", "held_momentum"}
+        return {"integrated", "staged", "waiting", "stopped"}
 
 
     def evaluate_states(self):
 
         evaluate_kinematics(self)
 
-        self.momentum.value = self.integrated(
+        self.integrated.value = self.integrated_from(
             self.position.value,
             self.velocity.value,
             self.attitude.value,
@@ -69,8 +68,8 @@ class Body(Component):
         )
 
 
-    def integrated(self, position, velocity, attitude, omega):
-        """Everything that is integrated: momentum, angular momentum, position and attitude."""
+    def integrated_from(self, position, velocity, attitude, omega):
+        """What is integrated, for a given motion: momentum, angular momentum, position and attitude."""
 
         return np.concatenate((
             momentum_from(self, velocity, attitude, omega),
@@ -79,12 +78,12 @@ class Body(Component):
 
 
     def held_rate(self):
-        """What keeps the body still, or moving along with another one, until it flies."""
+        """What makes the body move along with another one before its stage, and stay still after it."""
 
-        if self.held_momentum.is_assigned and self.stopped.value < 0.5:
-            held = self.held_momentum.value
+        if self.waiting.value > 0.5:
+            held = self.staged.value
         else:
-            held = self.integrated(
+            held = self.integrated_from(
                 self.position.previous,
                 self.velocity.previous,
                 self.attitude.previous,
@@ -93,20 +92,20 @@ class Body(Component):
 
         dt = self.network.time.value - self.network.time.previous
 
-        return (held - self.momentum.previous) / dt if dt > 0.0 else np.zeros(13)
+        return (held - self.integrated.previous) / dt if dt > 0.0 else np.zeros(13)
 
 
     @property
     def dynamics(self):
 
-        if self.flying.value >= 0.5 and self.stopped.value < 0.5:
-            rate = np.concatenate((momentum_rate(self), placement_rate(self)))
-        else:
+        if self.waiting.value > 0.5 or self.stopped.value > 0.5:
             rate = self.held_rate()
+        else:
+            rate = np.concatenate((momentum_rate(self), placement_rate(self)))
 
         return (
-            [(self.velocity[i], self.momentum[i], rate[i]) for i in range(3)]
-            + [(self.angular_velocity[i], self.momentum[i + 3], rate[i + 3]) for i in range(3)]
-            + [(self.position[i], self.momentum[i + 6], rate[i + 6]) for i in range(3)]
-            + [(self.attitude[i], self.momentum[i + 9], rate[i + 9]) for i in range(4)]
+            [(self.velocity[i], self.integrated[i], rate[i]) for i in range(3)]
+            + [(self.angular_velocity[i], self.integrated[i + 3], rate[i + 3]) for i in range(3)]
+            + [(self.position[i], self.integrated[i + 6], rate[i + 6]) for i in range(3)]
+            + [(self.attitude[i], self.integrated[i + 9], rate[i + 9]) for i in range(4)]
         )

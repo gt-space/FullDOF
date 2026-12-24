@@ -9,7 +9,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 - [Kinetics](#kinetics)
 - [Kinematics](#kinematics)
 - [How it is solved](#how-it-is-solved)
-- [Holding a body, and changing stage](#holding-a-body-and-changing-stage)
+- [Changing stage](#changing-stage)
 - [Adding a load](#adding-a-load)
 - [What it assumes](#what-it-assumes)
 
@@ -150,15 +150,20 @@ The acceleration of the body origin is `velocity.derivative`. It includes mass t
 Solve with `accuracy=`. FullFlow then picks its own steps. With a fixed step, the error only halves when the step does, and swinging motion dies out faster than it should.
 
 
-## Holding a Body, and Changing Stage
+## Changing Stage
 
-A body that is held still needs a push that cancels every load on it. When `flying` is 0, its rates are
+Before a `Stage` starts, each of its bodies moves along with the previous one. After it starts, the previous body stays still. In both cases the loads are replaced by whatever gives the body the thirteen numbers it has to have:
 
-$$\frac{(\text{momentum it has to have}) - (\text{momentum it had})}{\Delta t}$$
+$$\frac{(\text{numbers it has to have}) - (\text{numbers it had})}{\Delta t}$$
 
-in place of the loads. For a body held by itself, the momentum it has to have is the one that keeps the motion it had, even while its mass changes.
+| Body | Numbers it has to have |
+|---|---|
+| Waiting for its stage | The motion of the previous body, with its own mass |
+| Stopped by a stage | The motion it had |
 
-A `Stage` uses the same thing. Before it starts, each of its bodies has to have the momentum that goes with the motion of the previous body, for its own mass. They move along with it exactly. When it starts, the previous body is held, and the others are let go. Each one already has the right momentum, so nothing jumps.
+When the stage starts, each body already has the right momentum for its own mass, so nothing jumps.
+
+`Stage` sets `waiting`, `stopped` and `staged` for this. A body that is not in a `Stage` never uses them, and only its loads move it. Something that holds a body in place is a load too.
 
 
 ## Adding a Load

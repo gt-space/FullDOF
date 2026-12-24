@@ -38,8 +38,8 @@ class Stage(Component):
 
         # Until then, the bodies move along with the previous one
         for body in self.bodies:
-            body.flying.value = started
-            body.held_momentum.value = body.integrated(
+            body.waiting.value = 1.0 - started
+            body.staged.value = body.integrated_from(
                 previous.position.value,
                 previous.velocity.value,
                 previous.attitude.value,
