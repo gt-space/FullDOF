@@ -6,8 +6,6 @@ from fullflow import (
     StateArray,
 )
 
-from fulldof.Vector import vector
-
 
 class Inertia(Component):
     """Mass, center of gravity and inertia of the whole vehicle, at this moment.
@@ -24,10 +22,9 @@ class Inertia(Component):
         network: Network,
         masses: list[Component],
         mass: State = None,
-        center_of_gravity: StateArray = None,
-        inertia: State = None,
+        center_of_gravity: StateArray[3] = None,
+        inertia: StateArray[3, 3] = None,
     ):
-        center_of_gravity = vector(center_of_gravity)
         self.setup()
 
     def evaluate_states(self):

@@ -45,7 +45,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "fullflow>=5.0.1",
+    "fullflow>=5.0.2",
     "fullplot>=2.0.1",
     "h5py>=3.10",
     "numpy>=1.26",
@@ -58,6 +58,13 @@ dependencies = [
 cad = [
     "build123d>=0.15; python_version >= '3.12'",
 ]
+
+[project.urls]
+Homepage = "https://github.com/gt-space/FullDOF"
+Repository = "https://github.com/gt-space/FullDOF"
+Issues = "https://github.com/gt-space/FullDOF/issues"
+Changelog = "https://github.com/gt-space/FullDOF/blob/main/CHANGELOG.md"
+PyPI = "https://pypi.org/project/fulldof/"
 
 [build-system]
 requires = ["uv_build>=0.11.18,<0.12.0"]
