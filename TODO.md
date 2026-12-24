@@ -1,113 +1,54 @@
 # FullFlow Changes for FullDOF
 
-These are for FullFlow, on the `performance` branch (5.0.2). FullDOF's `Load`, `Body` and `Stage` wait for the first one.
+Done on `performance`: any number of States in the fast step loop, and `.previous` before a run starts.
 
 
-## 1. Fast Steps for Models With More Than 512 States (needed)
+## Remove the Built-In `Actuator`
 
-### The problem
+`Actuator` reads its own `position` and also sets it, so a larger model that has one leaves the fast step loop. An actuator is a few lines, so each model can define the one it needs instead.
 
-When a model has more than 512 States that keep a history, FullFlow stops using its compiled step loop. The answers are still right, but every step then goes through the slower general solver. The table "Evaluated in Python" says:
+### Remove
 
-```text
-The step loop   accept_step (drivers.py, line 321): loop too long to unroll
-```
+- [ ] `src/fullflow/System/Components/Actuators.py`
+- [ ] `from .Actuators import *` in `src/fullflow/System/Components/__init__.py`, line 13
+- [ ] `Actuators.py` in the file list of `src/fullflow/System/SYSTEM.md`, line 339
 
-A full vehicle passes 512 easily. Six bodies with two stages already did, before any fluids or aerodynamics.
+### Update the examples
 
-### Where it comes from
-
-- `src/fullflow/Engine/compiler/reader.py`, line 665: `MAX_UNROLL = 512`
-- `src/fullflow/Engine/compiler/drivers.py`, `accept_step`, line 321:
+Put this component in both. It gave exactly the same positions as `Actuator` in a test with travel limits, a speed limit and a switching command.
 
 ```python
-    for state in states:
-        shift_history(state)
-```
+class Actuator(Component):
+    """Follows a command at a limited speed, within its travel."""
 
-The compiler writes this loop out once for every State, and gives up past 512.
-
-### How to see it
-
-This uses only FullFlow:
-
-```python
-import sys, time
-from fullflow import Component, Network, StateArray, Transient
-
-class Cells(Component):
-    def __init__(self, name: str, network: Network, temperature: StateArray[10], rate: StateArray[10] = None):
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        command: State,
+        position: State,
+        minimum: State,
+        maximum: State,
+        rate_limit: State,
+    ):
         self.setup()
 
     def evaluate_states(self):
-        self.rate.value = -0.1 * self.temperature.value
-
-    @property
-    def dynamics(self):
-        return [(self.temperature[i], self.rate[i]) for i in range(10)]
-
-network = Network("Limit")
-for i in range(int(sys.argv[1])):
-    Cells(f"Cells {i}", network, temperature=[300.0] * 10)
-
-start = time.time()
-Transient(network).solve(dt=0.01, t_final=20.0, verbose=True)
-print("TOOK", round(time.time() - start, 2))
+        previous = self.position.previous
+        step = self.rate_limit.value * (self.network.time.value - self.network.time.previous)
+        command = max(self.minimum.value, min(self.maximum.value, self.command.value))
+        self.position.value = max(previous - step, min(previous + step, command))
 ```
 
-| Groups | States | Step loop | Time for 2000 steps |
-|---|---|---|---|
-| 25 | 500 | Compiled | 2 to 3 s |
-| 26 | 520 | In Python | 8 to 10 s |
+- [ ] `examples/transient/29thrust_vectoring_lqr.py`, line 117
+- [ ] `examples/transient/27pid_throttle.py`, lines 610 and 620. Here `fuel_cd_position` and `ox_cd_position` start as an empty `State()`, which the built-in filled with the first command. This one needs a starting value, so set each to its first command before the steady-state solve.
+- [ ] Check that both give the same results as before.
 
-### What to change
+### Update the README
 
-- [ ] In `accept_step`, move the histories of all the States with one loop that runs in the compiled code, over arrays of where their values are, instead of writing it out once per State. The size of a model then does not matter, and large models also compile faster.
-- [ ] Do the same for the other loops that grow with the model, such as the ones over `nodes` (rates), `tracked` values, and the States of components that depend on each other in a loop. Otherwise one of them becomes the next limit.
-- [ ] Leave `MAX_UNROLL` as it is for loops inside a component.
+- [ ] The row for `Actuator` in the component table, line 2616
+- [ ] "Sequences, controllers, and actuators", from line 2989: replace the built-in in the valve example, line 3007, with the component above.
 
-Raising `MAX_UNROLL` is a quick way around it, but compiling then takes longer as the model grows, and a larger model reaches the new limit.
+### Changelog
 
-### How to know it is done
-
-- [ ] The example above stays compiled with 26, 100 and 300 groups, with nothing under "Evaluated in Python".
-- [ ] It gives the same numbers as the solve in Python.
-- [ ] It still works with a `Sequence(event=True)`, with `.derivative`, with tracked values, and with `accuracy=`.
-
-
-## 2. `.previous` Before a Run Starts (optional)
-
-### The problem
-
-`State.previous` and `StateArray.previous` raise an error until the first step, even when the State already has a value:
-
-```python
-from fullflow import Component, Network, State, Transient
-
-class Follow(Component):
-    def __init__(self, name: str, network: Network, value: State, last: State = None):
-        self.setup()
-
-    def evaluate_states(self):
-        self.last.value = self.value.previous
-
-network = Network("Previous")
-Follow("Follow", network, value=State(5.0))
-Transient(network).solve(dt=0.1, t_final=1.0)
-```
-
-```text
-ValueError: State Follow:value has no previous. Transient history has not been initialized.
-```
-
-A component that uses `.previous` therefore needs a separate path for the start of a run. FullDOF's `Body` does this by assuming that a run starts at time zero.
-
-### What to change
-
-- [ ] In `src/fullflow/System/State.py`, return the State's own value when there is no history yet. Keep the error when it has no value either.
-- [ ] `StateArray.previous` then follows, because it asks each of its States.
-- [ ] Check that the pass that finds the order of the components, and the compiled code, do the same.
-
-### How to know it is done
-
-- [ ] The example above runs, and `last` is 5.0.
+- [ ] Say that `Actuator` is removed, and show the component above. It is in 5.0.1, so a model that uses it stops working until it defines its own. That may be a reason to call the release something other than 5.0.2.
