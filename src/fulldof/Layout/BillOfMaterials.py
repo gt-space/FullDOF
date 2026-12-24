@@ -1,37 +1,48 @@
 import csv
+import re
 
 
-COLUMNS = ("Part Number", "Material", "Mass")
+NAMES = ("part number", "part name", "name")
+UNITS = {"kg": 1.0, "g": 0.001, "lb": 0.45359237, "lbs": 0.45359237, "lbm": 0.45359237, "oz": 0.028349523125}
+
+NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?"
 
 
-def read_bill_of_materials(filename):
+def read_bill_of_materials(filename, part_names):
     """Mass [kg] and material of one of each part, by name.
 
-    The file is a CSV from the CAD with the columns Part Number, Material and Mass. Any others are
-    ignored. The part numbers have to be the part names in the STEP file."""
+    The file is a CSV or text file from the CAD, with these columns. Any others are ignored.
 
-    with open(filename, newline="", encoding="utf-8-sig") as file:
-        rows = [[cell.strip() for cell in row] for row in csv.reader(file) if any(cell.strip() for cell in row)]
+        Part Number     has to be the name of the part in the STEP file. The column can also be called
+                        Part Name or Name, and if there are several, the one that fits best is used.
+        Material        can be left empty
+        Mass            of one part, with its unit. That is either in the cell, such as 2.44 kg, or in
+                        the heading, such as Mass [kg]. It can be in kg, g, lb or oz.
 
-    header = [cell.lower() for cell in rows[0]] if rows else []
-    missing = [column for column in COLUMNS if column.lower() not in header]
+    Rows that are not parts in the STEP file, such as assemblies, are ignored."""
 
-    if missing:
-        raise ValueError(f"{filename} needs a column called: {', '.join(missing)}")
+    part_names = set(part_names)
+    heading, rows, separator = read_rows(filename)
 
-    name_column, material_column, mass_column = (header.index(column.lower()) for column in COLUMNS)
+    mass_column, heading_unit = find_mass(heading)
+    material_column = heading.index("material")
+    name_column = max(
+        (heading.index(name) for name in NAMES if name in heading),
+        key=lambda column: len({as_name(row[column]) for row in rows} & part_names),
+    )
 
     parts = {}
 
-    for row in rows[1:]:
+    for row in rows:
 
-        row = row + [""] * (len(header) - len(row))
-        name = row[name_column].replace("/", "-")
+        name = as_name(row[name_column])
 
-        if not name:
+        if name not in part_names:
             continue
 
-        entry = (as_mass(row[mass_column], name, filename), row[material_column])
+        # Where columns are separated by semicolons, a comma is a decimal point
+        text = row[mass_column].replace(",", ".") if separator == ";" else row[mass_column]
+        entry = (as_mass(text, heading_unit, name, filename), row[material_column])
 
         # A part can be listed once for each assembly it is in
         if parts.setdefault(name, entry) != entry:
@@ -40,17 +51,68 @@ def read_bill_of_materials(filename):
     return parts
 
 
-def as_mass(text, name, filename):
+# ---- Finding the Headings ---- #
+def read_rows(filename):
+    """The headings in lower case, the rows under them, and what separates the columns."""
+
+    with open(filename, newline="", encoding="utf-8-sig", errors="replace") as file:
+        lines = file.readlines()
+
+    for separator in (",", "\t", ";"):
+
+        rows = [[cell.strip() for cell in row] for row in csv.reader(lines, delimiter=separator)]
+
+        for i, row in enumerate(rows):      # there can be a title above the headings
+
+            heading = [cell.lower() for cell in row]
+
+            if find_mass(heading) and "material" in heading and any(name in heading for name in NAMES):
+                return heading, [row + [""] * (len(heading) - len(row)) for row in rows[i + 1:]], separator
+
+    raise ValueError(
+        f"{filename} needs these three columns: Part Number, Material and Mass. "
+        "Mass can have a unit after it, such as Mass [kg]."
+    )
+
+
+def find_mass(heading):
+    """Which column has the mass, and the unit in its heading if there is one."""
+
+    for column, text in enumerate(heading):
+
+        match = re.fullmatch(rf"mass\W*({'|'.join(UNITS)})?\W*", text)
+
+        if match:
+            return column, match[1]
+
+    return None
+
+
+# ---- Reading One Cell ---- #
+def as_name(text):
+    return text.replace("/", "-")       # the map uses / between an assembly and its parts
+
+
+def as_mass(text, heading_unit, name, filename):
 
     if not text:
         return None
 
-    try:
-        mass = float(text)
-    except ValueError:
-        raise ValueError(f"The mass of {name} in {filename} is {text!r}. It has to be a number in kg.") from None
+    match = re.fullmatch(rf"({NUMBER})\s*([a-z]*)", text.lower())
+    problem = f"The mass of {name} in {filename} is {text!r}."
 
-    if mass < 0.0:
-        raise ValueError(f"The mass of {name} in {filename} is below zero")
+    if not match:
+        raise ValueError(f"{problem} It has to be a number and a unit, such as 2.44 kg.")
 
-    return mass
+    unit = match[2] or heading_unit
+
+    if not unit:
+        raise ValueError(f"{problem} It needs a unit, either there or in the heading, such as Mass [kg].")
+
+    if unit not in UNITS:
+        raise ValueError(f"{problem} The unit has to be kg, g, lb or oz.")
+
+    if float(match[1]) < 0.0:
+        raise ValueError(f"{problem} It cannot be below zero.")
+
+    return float(match[1]) * UNITS[unit]

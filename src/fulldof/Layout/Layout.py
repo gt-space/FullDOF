@@ -19,7 +19,7 @@ class Layout(Component):
     """Every fixed part of a vehicle, and what they add up to.
 
     The map comes from a LayoutGenerator and has the shapes. The bill of materials is a CSV from the
-    CAD, and has the material and mass of one of each part.
+    CAD, and has the material and mass of one of each part. The masses need units, such as 2.44 kg.
 
     Get a part by its path, such as layout["Fin Can/Boattail"]. It is a component that is added to
     the vehicle the first time you ask for it, with these on it:
@@ -87,13 +87,19 @@ class Layout(Component):
             if path in self._components:
                 mass, center = self._components[path].mass.value, self._components[path].center.value
 
-            lines.append(f"{path:<{width}}  {count:>5}  {material:<{wide}}  {mass:>9.3f}  {as_text(center)}")
+            lines.append(f"{path:<{width}}  {count:>5}  {material or 'none':<{wide}}  {mass:>9.3f}  {as_text(center)}")
 
         if containers["path"]:
             lines += ["", f"{'Container':<{width}}  {'':>5}  {'':<{wide}}  {'Volume [L]':>9}"]
 
         for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
             lines.append(f"{path:<{width}}  {'':>5}  {'':<{wide}}  {volume * 1000.0:>9.3f}  {as_text(center)}")
+
+        # Some CAD programs give a part a made up mass until it has a material
+        unknown = parts["material"].count("")
+
+        if unknown:
+            lines += ["", f"Parts with no material: {unknown}. Check that their masses are right."]
 
         self.evaluate_states()
         moments = "  ".join(f"{moment:.2f}" for moment in np.diag(self.inertia.value))
@@ -190,8 +196,8 @@ class Layout(Component):
             self._containers = read_table(file["containers"])
             self._slices = read_table(file["slices"])
 
-        listed = read_bill_of_materials(bill_of_materials)
         names = [path.split("/")[-1] for path in self._parts["path"]]
+        listed = read_bill_of_materials(bill_of_materials, names)
         missing = sorted({name for name in names if listed.get(name, (None, ""))[0] is None})
 
         if missing:
