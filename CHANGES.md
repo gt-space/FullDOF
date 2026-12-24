@@ -1,3 +1,68 @@
+# Changes
+
+## Layout
+
+The map no longer has slices. Old maps still work.
+
+Any part can now move during a flight. Set these on it, all zero to begin with:
+
+| State | What it does |
+|---|---|
+| `rotation` | How far it has turned about the body x, y and z axes [rad] |
+| `pivot` | The point it turns about, from the nose tip [m] |
+| `displacement` | How far it has slid along x, y and z [m] |
+
+```python
+CANARD_1 = LAYOUT["Intertank/Canard 1"]
+CANARD_1.pivot.value = (-6.76, 0.20, 0.0)
+
+Actuator("Canard 1 Actuator", VEHICLE, command=CANARD_1_COMMAND, position=CANARD_1.rotation[1], rate_limit=1.0)
+```
+
+The mass, center of gravity and inertia of the vehicle follow. Give each part that moves by itself its own name in the CAD.
+
+`center` is where a part was drawn, and `center_of_gravity` is where it is now. `material` is now a State.
+
+
+## Dynamics
+
+### `Load`
+
+A force, and where it acts. The force and position are three numbers, or one row of three for each point.
+
+```python
+THRUST = Load("Thrust", VEHICLE, force=StateArray([THRUST_FORCE, 0.0, 0.0]), position=(-9.6, 0.0, 0.0), mass_flow=ENGINE_FLOW)
+```
+
+`mass_flow` is mass that leaves there. Without it on an engine, the vehicle speeds up more than it should.
+
+### `Body`
+
+Anything that moves because of its loads.
+
+```python
+ROCKET = Body("Rocket", VEHICLE, inertia=INERTIA, loads=[THRUST, AERO], position=..., velocity=..., attitude=..., angular_velocity=...)
+```
+
+The position and velocity are of the nose tip, in the launch frame. Those four are the start of the flight when you give them, and the motion after that. `gravity`, `earth_rate` and `flying` are optional. The acceleration is `ROCKET.velocity.derivative`.
+
+### `Stage`
+
+One body becoming others, for any big change of layout.
+
+```python
+Stage("Second Stage", VEHICLE, previous=STACK, bodies=[BOOSTER, UPPER_STAGE], start=SEPARATED)
+```
+
+When `start` becomes 1, `previous` stops and the `bodies` fly on from where it was. Until then they move along with it.
+
+### Accuracy
+
+Fly with `accuracy=`, such as `solve(dt=0.02, t_final=60.0, accuracy=1e-5)`. Without it, the error only halves when `dt` does.
+
+
+---
+
 # FullDOF and Elytra Implementation Plan
 
 **FullDOF** groups are physics that applies to any vehicle. **Elytra** groups are the things that make it Elytra.

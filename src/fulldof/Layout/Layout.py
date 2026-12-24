@@ -15,6 +15,7 @@ from rich.text import Text
 
 from .BillOfMaterials import read_bill_of_materials
 from .Inertia import offset_inertia
+from .Part import Part
 
 
 class Layout(Component):
@@ -23,21 +24,17 @@ class Layout(Component):
     The map comes from a LayoutGenerator and has the shapes. The bill of materials is a CSV from the
     CAD, and has the material and mass of one of each part. The masses need units, such as 2.44 kg.
 
-    Get a part by its path, such as layout["Fin Can/Boattail"]. It is a component that is added to
-    the vehicle the first time you ask for it, with these on it:
-
-        volume      [m^3]
-        center      center of its volume, in the body frame [m]
-        mass        [kg]
-        inertia     about its center, in body axes [kg m^2]. This follows the mass.
-        material    its name in the CAD
+    Get a part by its path, such as layout["Fin Can/Boattail"]. It is a Part, which is added to the
+    vehicle the first time you ask for it. Its mass can be changed, and it can be turned or slid
+    during the flight. The totals follow.
 
     A container only has a volume and a center. Print the layout to see everything in it.
 
     The unmodeled mass is whatever the CAD leaves out, such as paint, glue and wiring. It is spread
     out in the same way as the parts, and the offset moves it away from their center of gravity.
 
-    The mass, center of gravity and inertia are for all of it together."""
+    The mass, center of gravity and inertia are for all of it together. The first moment rate and
+    the internal angular momentum come from parts that are moving, and are zero otherwise."""
 
     def __init__(
         self,
@@ -50,11 +47,13 @@ class Layout(Component):
         mass: State = None,
         center_of_gravity: StateArray[3] = None,
         inertia: StateArray[3, 3] = None,
+        first_moment_rate: State = None,
+        internal_angular_momentum: State = None,
     ):
         self.setup()
 
         self._read(map_file, bill_of_materials)
-        self.evaluate_states()      # so that the totals can be read right away
+        self._add_up()      # so that the totals can be read right away
 
 
     # ---- Parts ---- #
@@ -99,7 +98,9 @@ class Layout(Component):
             parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"]
         ):
             if path in self._components:
-                mass, center = self._components[path].mass.value, self._components[path].center.value
+                self._components[path].place()
+                mass = self._components[path].mass.value
+                center = self._components[path].center_of_gravity.value
 
             if assembly not in (None, path.split("/")[0]):
                 table.add_section()
@@ -129,7 +130,7 @@ class Layout(Component):
 
     def _totals_table(self):
 
-        self.evaluate_states()
+        self._add_up()
 
         table = new_table(f"{self.network.name} Totals", "", "", "x", "y", "z")
         table.add_row(Text("Unmodeled mass [kg]"), f"{self.unmodeled_mass.value:.3f}")
@@ -143,13 +144,29 @@ class Layout(Component):
     # ---- Totals ---- #
     def evaluate_states(self):
 
+        self._add_up()
+
+        first_moment_rate = np.zeros(3)
+        internal_angular_momentum = np.zeros(3)
+        mass = self.mass.value - self.unmodeled_mass.value
+
+        for part in self._live_parts:
+            first_moment_rate = first_moment_rate + part.first_moment_rate.value
+            internal_angular_momentum = internal_angular_momentum + part.internal_angular_momentum.value
+
+        self.first_moment_rate.value = self.mass.value / mass * first_moment_rate
+        self.internal_angular_momentum.value = self.mass.value / mass * internal_angular_momentum
+
+
+    def _add_up(self):
+
         # Parts that were never asked for do not change, so they are already added up
         mass = self._rest_mass
         first_moment = self._rest_first_moment
         inertia_about_origin = self._rest_inertia
 
         for part in self._live_parts:
-            center = part.center.value
+            center = part.center_of_gravity.value
             mass = mass + part.mass.value
             first_moment = first_moment + part.mass.value * center
             inertia_about_origin = inertia_about_origin + part.inertia.value + offset_inertia(part.mass.value, center)
@@ -191,13 +208,16 @@ class Layout(Component):
         parts = self._parts
         i = parts["path"].index(path)
 
-        part = Component(path, self.network)
-
-        part.volume = State(float(parts["volume"][i]))
-        part.center = StateArray(parts["center"][i])
-        part.mass = State(parts["mass"][i])
-        part.inertia = StateArray.from_input(part.mass * (parts["inertia_per_density"][i] / parts["volume"][i]))
-        part.material = parts["material"][i]
+        part = Part(
+            f"{self.name}/{path}",
+            self.network,
+            volume=float(parts["volume"][i]),
+            center=parts["center"][i],
+            inertia_per_mass=parts["inertia_per_density"][i] / parts["volume"][i],
+            material=parts["material"][i],
+            mass=parts["mass"][i],
+        )
+        part.place()        # so that it can be read right away
 
         return part
 
@@ -206,7 +226,7 @@ class Layout(Component):
 
         i = self._containers["path"].index(path)
 
-        container = Component(path, self.network)
+        container = Component(f"{self.name}/{path}", self.network)
 
         container.volume = State(float(self._containers["volume"][i]))
         container.center = StateArray(self._containers["center"][i])
@@ -220,7 +240,6 @@ class Layout(Component):
         with h5py.File(map_file, "r") as file:
             self._parts = read_table(file["parts"])
             self._containers = read_table(file["containers"])
-            self._slices = read_table(file["slices"])
 
         names = [path.split("/")[-1] for path in self._parts["path"]]
         listed = read_bill_of_materials(bill_of_materials, names)

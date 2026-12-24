@@ -7,7 +7,6 @@ import numpy as np
 
 
 MILLIMETER = 1e-3           # STEP files are read in millimeters
-SLICES = 500                # along the whole vehicle
 
 
 class LayoutGenerator:
@@ -114,17 +113,7 @@ class LayoutGenerator:
     # ---- Map File ---- #
     def _save(self, shapes):
 
-        boxes = {path: [solid.bounding_box() for solid in solids] for path, solids in shapes.items()}
-        every_box = [box for group in boxes.values() for box in group]
-
-        # Every part is cut at the same places along the vehicle
-        edges = np.linspace(
-            min(box.min.X for box in every_box),
-            max(box.max.X for box in every_box),
-            SLICES + 1,
-        )
-
-        tables = {"parts": {}, "containers": {}, "slices": {}}
+        tables = {"parts": {}, "containers": {}}
 
         for number, (path, solids) in enumerate(shapes.items(), start=1):
 
@@ -141,17 +130,6 @@ class LayoutGenerator:
                 center=center,
                 inertia_per_density=inertia,
             )
-
-            for aft, fore, (volume, center, inertia) in cut(solids, boxes[path], edges):
-                add_row(
-                    tables["slices"],
-                    path=path,
-                    aft=aft * MILLIMETER,
-                    fore=fore * MILLIMETER,
-                    volume=volume,
-                    center=center,
-                    inertia_per_density=inertia,
-                )
 
         self.map_file.parent.mkdir(parents=True, exist_ok=True)
 
@@ -177,41 +155,6 @@ class LayoutGenerator:
 def add_row(table, **row):
     for column, value in row.items():
         table.setdefault(column, []).append(value)
-
-
-# ---- The Solids at One Path, Cut Across the x Axis, From Aft to Fore ---- #
-def cut(solids, boxes, edges):
-
-    from build123d import Box, Pos
-
-    slices = []
-
-    for aft, fore in zip(edges[:-1], edges[1:]):
-
-        pieces = []
-
-        for solid, box in zip(solids, boxes):
-
-            if box.max.X <= aft or box.min.X >= fore:
-                continue
-
-            # Small parts often fit in one slice, and then there is nothing to cut
-            if box.min.X >= aft and box.max.X <= fore:
-                pieces.append(measure(solid))
-                continue
-
-            # Wide enough to cover the solid, which can be off to the side
-            middle = box.center()
-            slab = Pos((aft + fore) / 2, middle.Y, middle.Z) * Box(fore - aft, 2 * box.size.Y, 2 * box.size.Z)
-            piece = solid & slab
-
-            if piece and piece.volume > 1e-9 * solid.volume:
-                pieces.append(measure(piece))
-
-        if pieces:
-            slices.append((aft, fore, combine(pieces)))
-
-    return slices
 
 
 # ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
