@@ -28,6 +28,13 @@ class Stage(Component):
     ):
         self.setup()
 
+        # The solver cannot jump to a very different motion, so the bodies begin with the right one
+        for body in self.bodies:
+            body.position.value = self.previous.position.value
+            body.velocity.value = self.previous.velocity.value
+            body.attitude.value = self.previous.attitude.value
+            body.angular_velocity.value = self.previous.angular_velocity.value
+
     def evaluate_states(self):
 
         previous = self.previous
