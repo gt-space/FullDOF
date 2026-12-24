@@ -8,8 +8,10 @@ from fullflow import (
     State,
     StateArray,
 )
-
-from fulldof.Vector import vector
+from rich import box
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from .BillOfMaterials import read_bill_of_materials
 from .Inertia import offset_inertia
@@ -49,8 +51,6 @@ class Layout(Component):
         center_of_gravity: StateArray = None,
         inertia: State = None,
     ):
-        unmodeled_mass_offset = vector(unmodeled_mass_offset)
-        center_of_gravity = vector(center_of_gravity)
         self.setup()
 
         self._read(map_file, bill_of_materials)
@@ -73,13 +73,27 @@ class Layout(Component):
         return self._components[path]
 
 
+    # ---- Printing ---- #
     def __str__(self):
 
-        parts, containers = self._parts, self._containers
-        width = max(len(path) for path in parts["path"] + containers["path"])
-        wide = max(len(material) for material in parts["material"] + ["Material"])
+        # Outside of a terminal, such as in a log file, there is no width to fit in
+        console = Console(force_jupyter=False)
+        console.width = console.width if console.is_terminal else 140
 
-        lines = [f"{'Part':<{width}}  {'Count':>5}  {'Material':<{wide}}  {'Mass [kg]':>9}  {'Center [m]':>26}"]
+        with console.capture() as capture:
+            console.print(self._parts_table())
+            if self._containers["path"]:
+                console.print(self._containers_table())
+            console.print(self._totals_table())
+
+        return capture.get().rstrip("\n")
+
+
+    def _parts_table(self):
+
+        parts = self._parts
+        table = new_table(f"{self.network.name} Parts", "Part", "Count", "Material", "Mass [kg]", "x [m]", "y [m]", "z [m]")
+        assembly = None
 
         for path, count, material, mass, center in zip(
             parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"]
@@ -87,30 +101,43 @@ class Layout(Component):
             if path in self._components:
                 mass, center = self._components[path].mass.value, self._components[path].center.value
 
-            lines.append(f"{path:<{width}}  {count:>5}  {material or 'none':<{wide}}  {mass:>9.3f}  {as_text(center)}")
+            if assembly not in (None, path.split("/")[0]):
+                table.add_section()
 
-        if containers["path"]:
-            lines += ["", f"{'Container':<{width}}  {'':>5}  {'':<{wide}}  {'Volume [L]':>9}"]
+            assembly = path.split("/")[0]
+            material = Text(material) if material else Text("none", style="yellow")
 
-        for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
-            lines.append(f"{path:<{width}}  {'':>5}  {'':<{wide}}  {volume * 1000.0:>9.3f}  {as_text(center)}")
+            table.add_row(path_text(path), str(count), material, f"{mass:.3f}", *position_text(center))
 
         # Some CAD programs give a part a made up mass until it has a material
-        unknown = parts["material"].count("")
+        if "" in parts["material"]:
+            table.caption = "Some parts have no material. Check that their masses are right."
 
-        if unknown:
-            lines += ["", f"Parts with no material: {unknown}. Check that their masses are right."]
+        return table
+
+
+    def _containers_table(self):
+
+        containers = self._containers
+        table = new_table(f"{self.network.name} Containers", "Container", "Volume [L]", "x [m]", "y [m]", "z [m]")
+
+        for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
+            table.add_row(path_text(path), f"{volume * 1000.0:.3f}", *position_text(center))
+
+        return table
+
+
+    def _totals_table(self):
 
         self.evaluate_states()
-        moments = "  ".join(f"{moment:.2f}" for moment in np.diag(self.inertia.value))
 
-        return "\n".join(lines + [
-            "",
-            f"Unmodeled mass      {self.unmodeled_mass.value:.3f} kg",
-            f"Mass                {self.mass.value:.3f} kg",
-            f"Center of gravity   {as_text(self.center_of_gravity.value).strip()} m",
-            f"Inertia             {moments} kg m^2",
-        ])
+        table = new_table(f"{self.network.name} Totals", "", "", "x", "y", "z")
+        table.add_row(Text("Unmodeled mass [kg]"), f"{self.unmodeled_mass.value:.3f}")
+        table.add_row(Text("Mass [kg]"), f"{self.mass.value:.3f}")
+        table.add_row(Text("Center of gravity [m]"), "", *position_text(self.center_of_gravity.value))
+        table.add_row(Text("Inertia [kg m^2]"), "", *(f"{moment:.2f}" for moment in np.diag(self.inertia.value)))
+
+        return table
 
 
     # ---- Totals ---- #
@@ -132,7 +159,7 @@ class Layout(Component):
 
         # Spread like the parts, so it adds to the inertia in the same proportion
         unmodeled_mass = self.unmodeled_mass.value
-        offset = self.unmodeled_mass_offset.value
+        offset = np.array(self.unmodeled_mass_offset.value, dtype=float)
         total = mass + unmodeled_mass
 
         self.mass.value = total
@@ -167,7 +194,7 @@ class Layout(Component):
         part = Component(path, self.network)
 
         part.volume = State(float(parts["volume"][i]))
-        part.center = vector(parts["center"][i])
+        part.center = State(parts["center"][i])
         part.mass = State(parts["mass"][i])
         part.inertia = State()
         part.inertia <<= part.mass * (parts["inertia_per_density"][i] / parts["volume"][i])
@@ -183,7 +210,7 @@ class Layout(Component):
         container = Component(path, self.network)
 
         container.volume = State(float(self._containers["volume"][i]))
-        container.center = vector(self._containers["center"][i])
+        container.center = State(self._containers["center"][i])
 
         return container
 
@@ -243,7 +270,23 @@ def read_table(group):
     return table
 
 
-# ---- Three Numbers in a Row, With No Negative Zeros ---- #
-def as_text(values):
-    x, y, z = np.round(values, 4) + 0.0
-    return f"{x:>8.4f} {y:>8.4f} {z:>8.4f}"
+# ---- Pieces of a Printed Table ---- #
+def new_table(title, first, *others):
+
+    # Text() keeps rich from reading the [kg] in a heading as formatting
+    table = Table(title=Text(title), box=box.SIMPLE_HEAVY, header_style="bold")
+    table.add_column(Text(first), overflow="fold")
+
+    for heading in others:
+        table.add_column(Text(heading), justify="left" if heading == "Material" else "right")
+
+    return table
+
+
+def path_text(path):
+    assembly, slash, name = path.rpartition("/")
+    return Text.assemble((assembly + slash, "dim"), name)
+
+
+def position_text(position):
+    return [f"{value:.3f}" for value in np.round(position, 3) + 0.0]      # no negative zeros

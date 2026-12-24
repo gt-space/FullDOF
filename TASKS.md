@@ -76,5 +76,5 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 ## Waiting on FullFlow 5.0.2
 
-- [ ] Remove `src/fulldof/Vector.py` and the calls to `vector(...)`. They turn three numbers into a `StateArray`, which FullFlow should do by itself for every constructor input that is written as a `StateArray`.
+- [ ] Check that `LAYOUT.center_of_gravity[0]` is a `State`. FullFlow 5.0.1 makes three numbers into one `State`, so `[0]` is only a number. Nothing has to change here, since the inputs are already written as `StateArray`.
 - [ ] Change `fullflow>=5.0.1` to `fullflow>=5.0.2` in `pyproject.toml`.
