@@ -25,6 +25,9 @@ class Inertia(Component):
         center_of_gravity: StateArray = None,
         inertia: State = None,
     ):
+        if center_of_gravity is None:
+            center_of_gravity = StateArray([State(), State(), State()])
+
         self.setup()
 
     def evaluate_states(self):

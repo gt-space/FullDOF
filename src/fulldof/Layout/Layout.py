@@ -51,6 +51,12 @@ class Layout(Component):
         center_of_gravity: StateArray = None,
         inertia: State = None,
     ):
+        if not isinstance(unmodeled_mass_offset, StateArray):
+            unmodeled_mass_offset = StateArray([State(value) for value in unmodeled_mass_offset])
+
+        if center_of_gravity is None:
+            center_of_gravity = StateArray([State(), State(), State()])
+
         self.setup()
 
         self._read(map_file, bill_of_materials)
@@ -159,7 +165,7 @@ class Layout(Component):
 
         # Spread like the parts, so it adds to the inertia in the same proportion
         unmodeled_mass = self.unmodeled_mass.value
-        offset = np.array(self.unmodeled_mass_offset.value, dtype=float)
+        offset = self.unmodeled_mass_offset.value
         total = mass + unmodeled_mass
 
         self.mass.value = total
@@ -194,7 +200,7 @@ class Layout(Component):
         part = Component(path, self.network)
 
         part.volume = State(float(parts["volume"][i]))
-        part.center = State(parts["center"][i])
+        part.center = StateArray([State(value) for value in parts["center"][i]])
         part.mass = State(parts["mass"][i])
         part.inertia = State()
         part.inertia <<= part.mass * (parts["inertia_per_density"][i] / parts["volume"][i])
@@ -210,7 +216,7 @@ class Layout(Component):
         container = Component(path, self.network)
 
         container.volume = State(float(self._containers["volume"][i]))
-        container.center = State(self._containers["center"][i])
+        container.center = StateArray([State(value) for value in self._containers["center"][i]])
 
         return container
 

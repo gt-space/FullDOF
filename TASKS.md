@@ -76,5 +76,5 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 ## Waiting on FullFlow 5.0.2
 
-- [ ] Check that `LAYOUT.center_of_gravity[0]` is a `State`. FullFlow 5.0.1 makes three numbers into one `State`, so `[0]` is only a number. Nothing has to change here, since the inputs are already written as `StateArray`.
+- [ ] Remove the lines that make a `StateArray` before `self.setup()` in `Layout` and `Inertia`. FullFlow should do that by itself for every constructor input that is written as a `StateArray`.
 - [ ] Change `fullflow>=5.0.1` to `fullflow>=5.0.2` in `pyproject.toml`.
