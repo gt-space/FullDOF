@@ -6,11 +6,11 @@ from fullflow import (
     StateArray,
 )
 
-from .Kinematics import Kinematics
-from .Kinetics import Kinetics
+from .Kinematics import evaluate_kinematics, placement, placement_rate
+from .Kinetics import momentum_from, momentum_rate
 
 
-class Body(Kinematics, Kinetics, Component):
+class Body(Component):
     """One rigid object that moves because of its loads.
 
     inertia             an Inertia or a Layout
@@ -68,7 +68,7 @@ class Body(Kinematics, Kinetics, Component):
 
     def evaluate_states(self):
 
-        self.evaluate_kinematics()
+        evaluate_kinematics(self)
 
         self.momentum.value = self.integrated(
             self.position.value,
@@ -82,8 +82,8 @@ class Body(Kinematics, Kinetics, Component):
         """Everything that is integrated: momentum, angular momentum, position and attitude."""
 
         return np.concatenate((
-            self.momentum_from(velocity, attitude, omega),
-            self.placement(position, attitude),
+            momentum_from(self, velocity, attitude, omega),
+            placement(self, position, attitude),
         ))
 
 
@@ -109,7 +109,7 @@ class Body(Kinematics, Kinetics, Component):
     def dynamics(self):
 
         if self.flying.value >= 0.5 and self.stopped.value < 0.5:
-            rate = np.concatenate((self.momentum_rate(), self.placement_rate()))
+            rate = np.concatenate((momentum_rate(self), placement_rate(self)))
         else:
             rate = self.held_rate()
 
