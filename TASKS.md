@@ -76,5 +76,5 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 ## Waiting on FullFlow 5.0.2
 
-- [ ] Remove the lines that make a `StateArray` before `self.setup()` in `Layout` and `Inertia`. FullFlow should do that by itself for every constructor input that is written as a `StateArray`.
+- [ ] Remove `src/fulldof/Vector.py` and the calls to `vector(...)`. This needs FullFlow to make a `StateArray` out of every constructor input that is written as `StateArray[3]`. Then write the inputs in `Layout` and `Inertia` that way, and make the two centers with `StateArray(...)`.
 - [ ] Change `fullflow>=5.0.1` to `fullflow>=5.0.2` in `pyproject.toml`.

@@ -13,6 +13,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from fulldof.Vector import vector
+
 from .BillOfMaterials import read_bill_of_materials
 from .Inertia import offset_inertia
 
@@ -51,12 +53,8 @@ class Layout(Component):
         center_of_gravity: StateArray = None,
         inertia: State = None,
     ):
-        if not isinstance(unmodeled_mass_offset, StateArray):
-            unmodeled_mass_offset = StateArray([State(value) for value in unmodeled_mass_offset])
-
-        if center_of_gravity is None:
-            center_of_gravity = StateArray([State(), State(), State()])
-
+        unmodeled_mass_offset = vector(unmodeled_mass_offset)
+        center_of_gravity = vector(center_of_gravity)
         self.setup()
 
         self._read(map_file, bill_of_materials)
@@ -200,7 +198,7 @@ class Layout(Component):
         part = Component(path, self.network)
 
         part.volume = State(float(parts["volume"][i]))
-        part.center = StateArray([State(value) for value in parts["center"][i]])
+        part.center = vector(parts["center"][i])
         part.mass = State(parts["mass"][i])
         part.inertia = State()
         part.inertia <<= part.mass * (parts["inertia_per_density"][i] / parts["volume"][i])
@@ -216,7 +214,7 @@ class Layout(Component):
         container = Component(path, self.network)
 
         container.volume = State(float(self._containers["volume"][i]))
-        container.center = StateArray([State(value) for value in self._containers["center"][i]])
+        container.center = vector(self._containers["center"][i])
 
         return container
 
