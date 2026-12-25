@@ -22,7 +22,7 @@ def internal_momentum(body):
 
 
 def center_of_gravity_rate(body):
-    """How fast the center of gravity moves along the body [m/s]."""
+    """How fast the center of gravity moves along the body."""
 
     rate = body.inertia.first_moment_rate.value
 

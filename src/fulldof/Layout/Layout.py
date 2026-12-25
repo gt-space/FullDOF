@@ -12,7 +12,6 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
-from scipy.constants import liter
 
 from .BillOfMaterials import read_bill_of_materials
 from .Container import Container
@@ -25,6 +24,9 @@ class Layout(Component):
 
     The map comes from a LayoutGenerator and has the shapes. The bill of materials is a CSV from the
     CAD, and has the material and mass of one of each part. The masses need units, such as 2.44 kg.
+
+    Lengths are in the unit that the map was made with. Masses are in the mass unit, which can be kg,
+    g, lb, oz, slug or slinch.
 
     Get a part by its path, such as layout["Assembly/Part"]. It is a Part, which is added to the
     network the first time you ask for it. Its mass can be changed, and it can be turned or slid
@@ -47,6 +49,7 @@ class Layout(Component):
         network: Network,
         map_file: str,
         bill_of_materials: str,
+        mass_unit: str = "kg",
         mass: State = None,
         center_of_gravity: StateArray[3] = None,
         inertia: StateArray[3, 3] = None,
@@ -69,8 +72,8 @@ class Layout(Component):
     def add(self, path: str, mass: State, center: StateArray[3], inertia_per_mass: State = np.zeros((3, 3))):
         """Add a mass that is not in the CAD, under any path that is not taken.
 
-        The mass [kg] is at the center, in the body frame [m]. It is a single point unless it has an
-        inertia per mass [m^2], which is about its own center in body axes."""
+        The mass is at the center, in the body frame. It is a single point unless it has an
+        inertia per mass, which is about its own center in body axes."""
 
         if path in self._parts["path"] or path in self._containers["path"]:
             raise ValueError(f"{self.name} already has {path!r}")
@@ -132,7 +135,7 @@ class Layout(Component):
     def _parts_table(self):
 
         parts = self._parts
-        table = new_table(f"{self.network.name} Parts", "Part", "Count", "Material", "Mass [kg]", "x [m]", "y [m]", "z [m]")
+        table = new_table(f"{self.network.name} Parts", "Part", "Count", "Material", f"Mass [{self.mass_unit.value}]", *self._axes())
         assembly = None
 
         rows = zip(parts["path"], parts["count"], parts["material"], parts["mass"], parts["center"])
@@ -164,10 +167,10 @@ class Layout(Component):
     def _containers_table(self):
 
         containers = self._containers
-        table = new_table(f"{self.network.name} Containers", "Container", "Volume [L]", "x [m]", "y [m]", "z [m]")
+        table = new_table(f"{self.network.name} Containers", "Container", f"Volume [{self.length_unit}^3]", *self._axes())
 
         for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
-            table.add_row(path_text(path), f"{volume / liter:.3f}", *position_text(center))
+            table.add_row(path_text(path), f"{volume:.4g}", *position_text(center))
 
         return table
 
@@ -177,11 +180,15 @@ class Layout(Component):
         self._add_up()
 
         table = new_table(f"{self.network.name} Totals", "", "", "x", "y", "z")
-        table.add_row(Text("Mass [kg]"), f"{self.mass.value:.3f}")
-        table.add_row(Text("Center of gravity [m]"), "", *position_text(self.center_of_gravity.value))
-        table.add_row(Text("Inertia [kg m^2]"), "", *(f"{moment:.2f}" for moment in np.diag(self.inertia.value)))
+        table.add_row(Text(f"Mass [{self.mass_unit.value}]"), f"{self.mass.value:.3f}")
+        table.add_row(Text(f"Center of gravity [{self.length_unit}]"), "", *position_text(self.center_of_gravity.value))
+        table.add_row(Text(f"Inertia [{self.mass_unit.value} {self.length_unit}^2]"), "", *(f"{moment:.2f}" for moment in np.diag(self.inertia.value)))
 
         return table
+
+
+    def _axes(self):
+        return [f"{axis} [{self.length_unit}]" for axis in "xyz"]
 
 
     # ---- Totals ---- #
@@ -261,26 +268,16 @@ class Layout(Component):
     def _make_container(self, path):
 
         i = self._containers["path"].index(path)
-        divided = {}
-
-        # A map that was made before there were elements has none
-        if self._elements:
-            volume = rows_of(self._elements, "volume", i)
-
-            divided = {
-                "elements": rows_of(self._elements, "center", i),
-                "element_volume": volume,
-                "element_inertia_per_mass": rows_of(self._elements, "inertia_per_density", i) / volume[:, None, None],
-                "neighbors": rows_of(self._neighbors, "pair", i),
-                "neighbor_area": rows_of(self._neighbors, "area", i),
-            }
+        volume = rows_of(self._elements, "volume", i)
 
         return Container(
             f"{self.name}/{path}",
             self.network,
             volume=float(self._containers["volume"][i]),
             center=self._containers["center"][i],
-            **divided,
+            elements=rows_of(self._elements, "center", i),
+            element_volume=volume,
+            element_inertia_per_mass=rows_of(self._elements, "inertia_per_density", i) / volume[:, None, None],
         )
 
 
@@ -290,11 +287,11 @@ class Layout(Component):
         with h5py.File(map_file, "r") as file:
             self._parts = read_table(file["parts"])
             self._containers = read_table(file["containers"])
-            self._elements = read_table(file["elements"]) if "elements" in file else {}
-            self._neighbors = read_table(file["neighbors"]) if "neighbors" in file else {}
+            self._elements = read_table(file["elements"])
+            self.length_unit = file.attrs["length_unit"]
 
         names = [path.split("/")[-1] for path in self._parts["path"]]
-        listed = read_bill_of_materials(bill_of_materials, names)
+        listed = read_bill_of_materials(bill_of_materials, names, self.mass_unit.value)
         missing = sorted({name for name in names if listed.get(name, (None, ""))[0] is None})
 
         if missing:
@@ -348,7 +345,7 @@ def rows_of(table, column, container):
 # ---- Pieces of a Printed Table ---- #
 def new_table(title, first, *others):
 
-    # Text() keeps rich from reading the [kg] in a heading as formatting
+    # Text() keeps rich from reading the unit in a heading as formatting
     table = Table(title=Text(title), box=box.SIMPLE_HEAVY, header_style="bold")
     table.add_column(Text(first), overflow="fold")
 

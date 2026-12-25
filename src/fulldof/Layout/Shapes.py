@@ -1,18 +1,17 @@
-"""Measures solids from the CAD reader, and divides them into elements."""
+"""Measures solids from the CAD reader, and divides them into elements. Everything is in its units."""
 
 import numpy as np
-from scipy.constants import milli       # STEP files are read in millimeters
 
 
-# ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
+# ---- Volume, Center, and Inertia About That Center for a Density of One ---- #
 def measure(solid):
 
     from build123d import CenterOf
 
     return (
-        solid.volume * milli**3,
-        np.array(tuple(solid.center(CenterOf.MASS))) * milli,
-        np.array(solid.matrix_of_inertia) * milli**5,
+        solid.volume,
+        np.array(tuple(solid.center(CenterOf.MASS))),
+        np.array(solid.matrix_of_inertia),
     )
 
 
@@ -32,7 +31,7 @@ def combine(measured):
 
 # ---- Elements on a Regular Grid, Cut to the Shape of the Solids ---- #
 def divide(solids, count):
-    """What measure() gives for each element, and the pairs that touch with the area between them [m^2].
+    """What measure() gives for each element.
 
     Together the elements are exactly the solids. There are about as many as the count."""
 
@@ -44,7 +43,7 @@ def divide(solids, count):
     shape = np.maximum(np.round((high - low) / (np.prod(high - low) / count) ** (1 / 3)).astype(int), 1)
     size = (high - low) / shape
 
-    elements, sides, number = [], [], {}
+    elements = []
 
     for cell in np.ndindex(*shape):
 
@@ -62,39 +61,11 @@ def divide(solids, count):
                 pieces.extend(piece for piece in inside.solids() if piece.volume > 0.0)
 
         if pieces:
-            number[cell] = len(elements)
             elements.append(combine([measure(piece) for piece in pieces]))
-            sides.append([flat_areas(pieces, edge) for edge in (corner, corner + size)])
 
-    whole = sum(solid.volume for solid in solids) * milli**3
+    whole = sum(solid.volume for solid in solids)
 
     if abs(sum(volume for volume, _, _ in elements) - whole) > 1e-3 * whole:
         raise ValueError("The elements do not add up to the container. Try another number of them.")
 
-    neighbors = []
-
-    for cell, first in number.items():
-        for axis, step in enumerate(np.eye(3, dtype=int)):
-
-            second = number.get(tuple(np.array(cell) + step))
-
-            # A wall can lie right between the two, so only the smaller side is open
-            area = min(sides[first][1][axis], sides[second][0][axis]) if second is not None else 0.0
-
-            if area > 0.0:
-                neighbors.append((first, second, area))
-
-    return elements, neighbors
-
-
-def flat_areas(pieces, corner):
-    """Area of the faces that lie flat at the x, at the y and at the z of a corner [m^2]."""
-
-    areas = np.zeros(3)
-
-    for face in (face for piece in pieces for face in piece.faces()):
-        box = face.bounding_box()
-        low, high = np.array(tuple(box.min)), np.array(tuple(box.max))
-        areas += face.area * milli**2 * ((np.abs(low - corner) < 1e-4) & (np.abs(high - corner) < 1e-4))
-
-    return areas
+    return elements

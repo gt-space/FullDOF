@@ -11,11 +11,11 @@ class Force(Component):
     """A force on a Body, and where it acts.
 
     body            the Body it acts on
-    force           in body axes [N]
-    position        where it acts, in the body frame [m]
-    moment          any extra twist, in body axes [N m]. The one from the force acting away from
+    force           in body axes
+    position        where it acts, in the body frame
+    moment          any extra twist, in body axes. The one from the force acting away from
                     the center of gravity is added by the Body.
-    mass_flow       mass that leaves the body there [kg/s], or below zero for mass that comes in
+    mass_flow       mass that leaves the body there, or below zero for mass that comes in
 
     The force and position are three numbers each, or one row of three for every point of a force
     that is spread out. Use one State that holds an array when there are many points.

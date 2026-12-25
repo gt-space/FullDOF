@@ -1,17 +1,19 @@
 import csv
 import re
 
-from scipy.constants import gram, ounce, pound
+from scipy.constants import gram, ounce, pound, slinch, slug
 
 
 NAMES = ("part number", "part name", "name")
-UNITS = {"kg": 1.0, "g": gram, "lb": pound, "lbs": pound, "lbm": pound, "oz": ounce}
+UNITS = {
+    "kg": 1.0, "g": gram, "lb": pound, "lbs": pound, "lbm": pound, "oz": ounce, "slug": slug, "slinch": slinch,
+}
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?"
 
 
-def read_bill_of_materials(filename, part_names):
-    """Mass [kg] and material of one of each part, by name.
+def read_bill_of_materials(filename, part_names, mass_unit):
+    """Mass, in the mass unit, and material of one of each part, by name.
 
     The file is a CSV or text file from the CAD, with these columns. Any others are ignored.
 
@@ -19,9 +21,13 @@ def read_bill_of_materials(filename, part_names):
                         Part Name or Name, and if there are several, the one that fits best is used.
         Material        can be left empty
         Mass            of one part, with its unit. That is either in the cell, such as 2.44 kg, or in
-                        the heading, such as Mass [kg]. It can be in kg, g, lb or oz.
+                        the heading, such as Mass [kg]. It can be in kg, g, lb, oz, slug or
+                        slinch, whatever the mass unit is.
 
     Rows that are not parts in the STEP file, such as assemblies, are ignored."""
+
+    if mass_unit not in UNITS:
+        raise ValueError(f"The mass unit has to be one of: {', '.join(UNITS)}")
 
     part_names = set(part_names)
     heading, rows, separator = read_rows(filename)
@@ -44,7 +50,7 @@ def read_bill_of_materials(filename, part_names):
 
         # Where columns are separated by semicolons, a comma is a decimal point
         text = row[mass_column].replace(",", ".") if separator == ";" else row[mass_column]
-        entry = (as_mass(text, heading_unit, name, filename), row[material_column])
+        entry = (as_mass(text, heading_unit, name, filename, mass_unit), row[material_column])
 
         # A part can be listed once for each assembly it is in
         if parts.setdefault(name, entry) != entry:
@@ -95,7 +101,7 @@ def as_name(text):
     return text.replace("/", "-")       # the map uses / between an assembly and its parts
 
 
-def as_mass(text, heading_unit, name, filename):
+def as_mass(text, heading_unit, name, filename, mass_unit):
 
     if not text:
         return None
@@ -112,9 +118,9 @@ def as_mass(text, heading_unit, name, filename):
         raise ValueError(f"{problem} It needs a unit, either there or in the heading, such as Mass [kg].")
 
     if unit not in UNITS:
-        raise ValueError(f"{problem} The unit has to be kg, g, lb or oz.")
+        raise ValueError(f"{problem} The unit has to be one of: {', '.join(UNITS)}")
 
     if float(match[1]) < 0.0:
         raise ValueError(f"{problem} It cannot be below zero.")
 
-    return float(match[1]) * UNITS[unit]
+    return float(match[1]) * UNITS[unit] / UNITS[mass_unit]

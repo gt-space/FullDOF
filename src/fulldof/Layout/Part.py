@@ -12,15 +12,15 @@ from .Rotation import rotation_to_angular_velocity, rotation_to_matrix
 class Part(Component):
     """One part of a Layout, which can be moved during a run.
 
-    The volume [m^3], center [m] and material are how it was drawn. Its mass [kg] can be changed.
+    The volume, center and material are how it was drawn. Its mass can be changed.
 
     To move it, change these. They are all zero to begin with:
 
         rotation        how far it has turned about the body x, y and z axes [rad]
-        pivot           the point it turns about, in the body frame [m]. This stays still.
-        displacement    how far it has slid along the body x, y and z axes [m]
+        pivot           the point it turns about, in the body frame. This stays still.
+        displacement    how far it has slid along the body x, y and z axes
 
-    The center of gravity [m] and inertia [kg m^2] are where it is now, in body axes, with the
+    The center of gravity and inertia are where it is now, in body axes, with the
     inertia about its own center of gravity.
 
     A part that turns about more than one axis turns about one line in space, whose direction and

@@ -15,21 +15,24 @@ class Body(Component):
 
     To put one on it, make a Force with this as its body. Nothing else acts on it.
 
+    Use any units that go together, such as kg, m, s and N, or slug, ft, s and lbf. Angles are in
+    radians.
+
     inertia             an Inertia or a Layout
 
     Where it is and how it moves. What you give these is the start:
 
-    position            of the body origin, in the launch frame [m]
-    velocity            of the body origin, in the launch frame [m/s]
+    position            of the body origin, in the launch frame
+    velocity            of the body origin, in the launch frame
     attitude            quaternion from body axes to launch axes, scalar first
     angular_velocity    in body axes [rad/s]
     free                1 lets the forces move it, and 0 holds it still. A Stage sets this for its bodies.
 
     Worked out from those:
 
-    velocity_body               in body axes [m/s]
+    velocity_body               in body axes
     body_to_launch              matrix from body axes to launch axes
-    center_of_gravity_position  in the launch frame [m]
+    center_of_gravity_position  in the launch frame
 
     The acceleration of the body origin is velocity.derivative."""
 

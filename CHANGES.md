@@ -1,22 +1,38 @@
 # Changes
 
+## Units
+
+Use any units that go together, such as kg, m, s and N, or slug, ft, s and lbf. FullDOF has none of its own. Angles are in radians.
+
+Only the two files from the CAD have to know which ones:
+
+```python
+LayoutGenerator("VEHICLE.step", "LAYOUT.h5", length_unit="ft")
+LAYOUT = Layout("Layout", VEHICLE, "LAYOUT.h5", "BOM.csv", mass_unit="slug")
+```
+
+They are m and kg otherwise. The CAD and the bill of materials can be in others, and are converted.
+
+With masses in lb, a force has to be in lb ft/s^2 and not in lbf. Slugs and lbf go together, and so do slinches, inches and lbf.
+
+
 ## Layout
 
-The map no longer has slices. Old maps still work.
+Make the map again, because old ones do not work.
 
 Any part can now move during a flight. Set these on it, all zero to begin with:
 
 | State | What it does |
 |---|---|
 | `rotation` | How far it has turned about the body x, y and z axes [rad] |
-| `pivot` | The point it turns about, from the body origin [m] |
-| `displacement` | How far it has slid along x, y and z [m] |
+| `pivot` | The point it turns about, from the body origin |
+| `displacement` | How far it has slid along x, y and z |
 
 ```python
 CANARD_1 = LAYOUT["Intertank/Canard 1"]
 CANARD_1.pivot.value = (-6.76, 0.20, 0.0)
 
-Actuator("Canard 1 Actuator", VEHICLE, command=CANARD_1_COMMAND, position=CANARD_1.rotation[1], rate_limit=1.0)
+Actuator("Canard 1 Actuator", VEHICLE, command=CANARD_1_COMMAND, position=CANARD_1.rotation[1], rate_limit=1.0)      # a component of your own
 ```
 
 The mass, center of gravity and inertia of the vehicle follow. Give each part that moves by itself its own name in the CAD.
@@ -40,15 +56,13 @@ WALL.mass <<= ALUMINUM.density * WALL.volume
 
 ### Containers
 
-A container is divided into about 200 elements, on a regular grid along the body axes and cut to its shape. Make the map again to get them, and choose how many with `elements=`.
+A container is divided into about 200 elements, on a regular grid along the body axes and cut to its shape. Choose how many with `elements=`.
 
 | | |
 |---|---|
-| `elements` | Center of each one, in the body frame [m] |
-| `element_volume` | [m^3] |
-| `element_inertia_per_mass` | About its own center [m^2] |
-| `neighbors` | The pairs that touch, by their number |
-| `neighbor_area` | Open area between each pair [m^2] |
+| `elements` | Center of each one, in the body frame |
+| `element_volume` | Of each one |
+| `element_inertia_per_mass` | Of each one, about its own center |
 
 Fly with half and with twice as many. When the answer no longer changes, there are enough.
 
@@ -60,15 +74,25 @@ Anything that moves, drains, fills or burns inside of a body. You say how much i
 ```python
 TANK = LAYOUT["Fuel Tank/Volume"]
 
-FUEL = Commodity("Fuel", VEHICLE, masses=FUEL_IN_EACH_ELEMENT, positions=TANK.elements, inertias_per_mass=TANK.element_inertia_per_mass)
+MOTION = FuelMotion("Fuel Motion", VEHICLE, tank=TANK, ...)       # a component of your own
+
+FUEL = Commodity("Fuel", VEHICLE, motion=MOTION, container=TANK)
 INERTIA = Inertia("Inertia", VEHICLE, masses=[LAYOUT, FUEL])
 ```
 
-How it moves is up to you, in a component of your own that sets the mass in each element. A few things to know:
+How it moves is up to you, in a component of your own. It has these States:
+
+| | |
+|---|---|
+| `masses` | In each element |
+| `velocities` | Of what is in each element, in body axes. Only for anything that swirls. Without them, what moves between elements is taken to move together as one. |
+| `positions` | Of each mass. Only for something that is not in a container, such as a weight that slides. |
+| `inertias_per_mass` | Of each mass about its own center. Can go with `positions`. |
+
+A few things to know:
 
 - It has to change smoothly. Fluid that jumps to a new place in an instant, or empties one element at a time, makes the solver fail or slow down.
-- Give `velocities` for anything that swirls. Without them, what moves between elements is taken to move together as one.
-- The positions can change too, for something that slides.
+- `masses` is one number for every element, so it can make a large file. Keep it out of the results with `ignored_export_attributes`.
 - Without `accuracy=`, how fast it moves is only worked out roughly.
 
 

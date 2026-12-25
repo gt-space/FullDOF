@@ -4,9 +4,12 @@ from pathlib import Path
 
 import h5py
 import numpy as np
-from scipy.constants import milli
+from scipy.constants import centi, foot, inch, kilo, milli
 
 from .Shapes import combine, divide, measure
+
+
+LENGTHS = {"mm": milli, "cm": centi, "m": 1.0, "km": kilo, "in": inch, "ft": foot}
 
 
 class LayoutGenerator:
@@ -19,9 +22,12 @@ class LayoutGenerator:
     space and not parts, so they never have a mass. Each one is divided into about as many elements
     as you ask for, on a regular grid along the body axes and cut to its shape.
 
+    The length unit is what everything in the map is in, whatever the CAD was drawn in. It can be mm,
+    cm, m, km, in or ft.
+
     The body frame is the same as the frame of the CAD, unless you say otherwise. The origin is where
-    the body origin is in the CAD [m], and the x and y axes are the directions they point in the CAD.
-    The z axis follows from those two.
+    the body origin is in the CAD, in the length unit, and the x and y axes are the directions they
+    point in the CAD. The z axis follows from those two.
 
     Parts with the same path are saved together as one."""
 
@@ -34,7 +40,11 @@ class LayoutGenerator:
         x_axis=(1.0, 0.0, 0.0),
         y_axis=(0.0, 1.0, 0.0),
         elements=200,
+        length_unit="m",
     ):
+        if length_unit not in LENGTHS:
+            raise ValueError(f"The length unit has to be one of: {', '.join(LENGTHS)}")
+
         self.step_file = Path(step_file)
         self.map_file = Path(map_file)
         self.containers = tuple(containers)
@@ -42,6 +52,8 @@ class LayoutGenerator:
         self.x_axis = np.asarray(x_axis, dtype=float)
         self.y_axis = np.asarray(y_axis, dtype=float)
         self.elements = elements
+        self.length_unit = length_unit
+        self.scale = milli / LENGTHS[length_unit]       # the CAD reader works in millimeters
 
         self._save(self._read())
 
@@ -108,7 +120,7 @@ class LayoutGenerator:
         if not np.any(z) or abs(x @ y) > 1e-6 * np.linalg.norm(x) * np.linalg.norm(y):
             raise ValueError("The x and y axes have to be perpendicular")
 
-        frame = Plane(origin=tuple(self.origin / milli), x_dir=tuple(x), z_dir=tuple(z))
+        frame = Plane(origin=tuple(self.origin / self.scale), x_dir=tuple(x), z_dir=tuple(z))
 
         return Location(frame).inverse()
 
@@ -116,22 +128,19 @@ class LayoutGenerator:
     # ---- Map File ---- #
     def _save(self, shapes):
 
-        tables = {"parts": {}, "containers": {}, "elements": {}, "neighbors": {}}
+        tables = {"parts": {}, "containers": {}, "elements": {}}
 
         for number, (path, solids) in enumerate(shapes.items(), start=1):
 
             print(f"\rMeasuring {number} of {len(shapes)}", end="", flush=True)
 
-            volume, center, inertia = combine([measure(solid) for solid in solids])
             table = "containers" if path.split("/")[-1] in self.containers else "parts"
 
             add_row(
                 tables[table],
                 path=path,
                 count=len(solids),
-                volume=volume,
-                center=center,
-                inertia_per_density=inertia,
+                **self._scaled(combine([measure(solid) for solid in solids])),
             )
 
             if table == "containers":
@@ -151,7 +160,7 @@ class LayoutGenerator:
             file.attrs["origin"] = self.origin
             file.attrs["x_axis"] = self.x_axis
             file.attrs["y_axis"] = self.y_axis
-            file.attrs["units"] = "m, m^2, m^3, and m^5 for inertia per density"
+            file.attrs["length_unit"] = self.length_unit
 
         parts, containers = len(tables["parts"].get("path", [])), len(tables["containers"].get("path", []))
         print(f"\rWrote {parts} parts and {containers} containers to {self.map_file}")
@@ -160,13 +169,21 @@ class LayoutGenerator:
     def _divide(self, solids, tables):
 
         container = len(tables["containers"]["path"]) - 1
-        elements, neighbors = divide(solids, self.elements)
 
-        for volume, center, inertia in elements:
-            add_row(tables["elements"], container=container, volume=volume, center=center, inertia_per_density=inertia)
+        for element in divide(solids, self.elements):
+            add_row(tables["elements"], container=container, **self._scaled(element))
 
-        for first, second, area in neighbors:
-            add_row(tables["neighbors"], container=container, pair=(first, second), area=area)
+
+    def _scaled(self, measured):
+        """What measure() gives, in the length unit."""
+
+        volume, center, inertia = measured
+
+        return {
+            "volume": volume * self.scale**3,
+            "center": center * self.scale,
+            "inertia_per_density": inertia * self.scale**5,
+        }
 
 
 # ---- One More Row in a Table ---- #
