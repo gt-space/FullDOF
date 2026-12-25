@@ -221,7 +221,7 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 ## Before the First Release
 
-- [ ] Release FullFlow 5.0.2 to PyPI. FullDOF needs it, so `pip install fulldof` cannot work before that.
+- [ ] Release FullFlow 6.0.0 to PyPI. FullDOF needs it, so `pip install fulldof` cannot work before that.
 - [ ] Add FullDOF as a trusted publisher on PyPI: owner `gt-space`, repository `FullDOF`, workflow `release.yml`.
 - [ ] Read a STEP file and a bill of materials that came out of a real CAD program.
 - [ ] Merge `package` into `main`.

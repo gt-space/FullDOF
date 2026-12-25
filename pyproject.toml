@@ -1,7 +1,7 @@
 [project]
 name = "FullDOF"
 version = "0.0.1"
-description = "Python-native 6DOF flight simulation for any vehicle, solved together with its fluid systems."
+description = "Python-native 6DOF flight simulation for rockets, solved together with its fluid systems."
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE.md"]
@@ -44,7 +44,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "fullflow>=5.0.2",
+    "fullflow>=6.0.0",
     "fullplot>=2.0.1",
     "h5py>=3.10",
     "numpy>=1.26",
