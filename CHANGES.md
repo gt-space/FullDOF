@@ -61,7 +61,7 @@ ROCKET = Body("Rocket", VEHICLE, inertia=INERTIA, loads=[THRUST, AERO], position
 
 The position and velocity are of the body origin, in the launch frame. Those four are the start when you give them, and the motion after that. The acceleration is `ROCKET.velocity.derivative`.
 
-Nothing acts on a body that is not in its loads. Gravity and the effects of a turning Earth are loads too, and will come from Environment.
+Nothing acts on a body that is not in its loads. Gravity and the effects of a turning planet are loads too, and come from Environment.
 
 The equations are in [DYNAMICS.md](DYNAMICS.md).
 
@@ -83,6 +83,36 @@ Bodies that join keep their total momentum and angular momentum, and line up wit
 Fly with `accuracy=`, such as `solve(dt=0.02, t_final=60.0, accuracy=1e-5)`. Without it, the error only halves when `dt` does.
 
 
+## Environment
+
+None of these are needed. Without them, a body moves in empty space.
+
+```python
+PLANET = Planet(
+    "Planet",
+    NETWORK,
+    latitude=...,                   # origin of the launch frame
+    longitude=...,
+    height=...,
+    gravitational_parameter=...,
+    radius=...,
+    flattening=...,                 # these three are zero unless you give them
+    J2=...,
+    rotation_rate=...,
+)
+
+GRAVITY = Gravity("Gravity", NETWORK, planet=PLANET, body=BODY)
+CORIOLIS = Coriolis("Coriolis", NETWORK, planet=PLANET, body=BODY)
+
+BODY.loads += [
+    Load("Weight", NETWORK, GRAVITY.force, position=INERTIA.center_of_gravity),
+    Load("Turning Planet", NETWORK, CORIOLIS.force, position=INERTIA.center_of_gravity, moment=CORIOLIS.moment),
+]
+```
+
+`Coriolis` also has the centrifugal force. A rotation rate of zero turns both off. Gravity then leans a little from vertical if the planet is flattened, because down on a real planet includes the centrifugal force.
+
+
 ---
 
 # FullDOF and Elytra Implementation Plan
@@ -100,7 +130,7 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 | **Dynamics** | Position, velocity, attitude, acceleration | `Dynamics` |
 | **Loads** | Thrust and other forces at a point | Part of `Motion` |
 | **Commodities** | Fluids and solids that move, drain or burn; head pressure | `FluidDistribution`, `HeadPressure` |
-| **Environment** | Earth, gravity, atmosphere, wind, terrain, launch rail | `Environment` |
+| **Environment** | Planet, gravity, Coriolis, altitude, launch rail | `Environment`, `Coriolis` |
 | **Aerodynamics** | Airspeed, angle of attack, aero loads | `Aerodynamics` |
 | **Sequences** | Apogee, touchdown, stopping a run | `Sequences/Apogee` |
 | **Structures** | Bending, margins, vibration | New, later |
@@ -109,6 +139,7 @@ Not in FullDOF:
 
 - **Controls**, because control laws belong to a vehicle.
 - **Generators**, because FullDOF only reads finished tables.
+- **Atmosphere, wind and terrain**, because they are tables for one place.
 - **Materials**, because FullDOF only needs what comes from them, such as the mass of a part.
 - **Monte Carlo**, because FullFlow can already reset, run and save many cases.
 
@@ -136,7 +167,7 @@ These describe Elytra using FullDOF's classes.
 | **Layout** | The CAD file, masses and materials |
 | **Commodities** | Which fluid sits in which container |
 | **Aerodynamics** | Elytra's aero table and reference sizes |
-| **Environment** | Launch site and rail settings |
+| **Environment** | Earth's numbers, launch site, atmosphere, wind, terrain and rail settings |
 | **Flight, Dispersion** | What to run, and what to perturb |
 
 `Commodities` is the only place Elytra's fluids and FullDOF meet. With fixed acceleration and ambient pressure, `Fluids` should run without FullDOF, like a test on a stand. That lets fluids be debugged separately from flight.
