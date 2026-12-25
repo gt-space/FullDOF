@@ -4,7 +4,7 @@ FullDOF: 6DOF flight simulation for rockets, solved together with its fluid syst
 
 __version__ = "0.0.1"
 
-from fulldof.Aerodynamics import Aerodynamics, Canard, Freestream, Parachute
+from fulldof.Aerodynamics import Aerodynamics, Freestream
 from fulldof.Commodity import BurningGrain, Commodity, SettledLiquid
 from fulldof.Dynamics import Body, Force, Stage
 from fulldof.Environment import Coriolis, Earth, Gravity, Location
@@ -16,7 +16,6 @@ __all__ = [
     "Aerodynamics",
     "Body",
     "BurningGrain",
-    "Canard",
     "Commodity",
     "Coriolis",
     "Earth",
@@ -28,7 +27,6 @@ __all__ = [
     "LayoutGenerator",
     "Location",
     "MonteCarlo",
-    "Parachute",
     "SettledLiquid",
     "Stage",
 ]
