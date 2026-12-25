@@ -5,8 +5,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-
-MILLIMETER = 1e-3           # STEP files are read in millimeters
+from .Shapes import MILLIMETER, combine, divide, measure
 
 
 class LayoutGenerator:
@@ -16,7 +15,8 @@ class LayoutGenerator:
     map works anywhere.
 
     Containers are the names of solids that stand for the inside of something. They are empty
-    space and not parts, so they never have a mass.
+    space and not parts, so they never have a mass. Each one is divided into about as many elements
+    as you ask for, on a regular grid along the body axes and cut to its shape.
 
     The body frame is the same as the frame of the CAD, unless you say otherwise. The origin is where
     the body origin is in the CAD [m], and the x and y axes are the directions they point in the CAD.
@@ -32,6 +32,7 @@ class LayoutGenerator:
         origin=(0.0, 0.0, 0.0),
         x_axis=(1.0, 0.0, 0.0),
         y_axis=(0.0, 1.0, 0.0),
+        elements=200,
     ):
         self.step_file = Path(step_file)
         self.map_file = Path(map_file)
@@ -39,6 +40,7 @@ class LayoutGenerator:
         self.origin = np.asarray(origin, dtype=float)
         self.x_axis = np.asarray(x_axis, dtype=float)
         self.y_axis = np.asarray(y_axis, dtype=float)
+        self.elements = elements
 
         self._save(self._read())
 
@@ -113,7 +115,7 @@ class LayoutGenerator:
     # ---- Map File ---- #
     def _save(self, shapes):
 
-        tables = {"parts": {}, "containers": {}}
+        tables = {"parts": {}, "containers": {}, "elements": {}, "neighbors": {}}
 
         for number, (path, solids) in enumerate(shapes.items(), start=1):
 
@@ -131,6 +133,9 @@ class LayoutGenerator:
                 inertia_per_density=inertia,
             )
 
+            if table == "containers":
+                self._divide(solids, tables)
+
         self.map_file.parent.mkdir(parents=True, exist_ok=True)
 
         with h5py.File(self.map_file, "w") as file:
@@ -145,39 +150,25 @@ class LayoutGenerator:
             file.attrs["origin"] = self.origin
             file.attrs["x_axis"] = self.x_axis
             file.attrs["y_axis"] = self.y_axis
-            file.attrs["units"] = "m, m^3, and m^5 for inertia per density"
+            file.attrs["units"] = "m, m^2, m^3, and m^5 for inertia per density"
 
         parts, containers = len(tables["parts"].get("path", [])), len(tables["containers"].get("path", []))
         print(f"\rWrote {parts} parts and {containers} containers to {self.map_file}")
+
+
+    def _divide(self, solids, tables):
+
+        container = len(tables["containers"]["path"]) - 1
+        elements, neighbors = divide(solids, self.elements)
+
+        for volume, center, inertia in elements:
+            add_row(tables["elements"], container=container, volume=volume, center=center, inertia_per_density=inertia)
+
+        for first, second, area in neighbors:
+            add_row(tables["neighbors"], container=container, pair=(first, second), area=area)
 
 
 # ---- One More Row in a Table ---- #
 def add_row(table, **row):
     for column, value in row.items():
         table.setdefault(column, []).append(value)
-
-
-# ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
-def measure(solid):
-
-    from build123d import CenterOf
-
-    return (
-        solid.volume * MILLIMETER**3,
-        np.array(tuple(solid.center(CenterOf.MASS))) * MILLIMETER,
-        np.array(solid.matrix_of_inertia) * MILLIMETER**5,
-    )
-
-
-# ---- The Same for Several Solids Together ---- #
-def combine(measured):
-
-    volume = sum(v for v, _, _ in measured)
-    center = sum(v * c for v, c, _ in measured) / volume
-    inertia = np.zeros((3, 3))
-
-    for v, c, i in measured:
-        offset = c - center
-        inertia += i + v * (offset @ offset * np.eye(3) - np.outer(offset, offset))
-
-    return volume, center, inertia

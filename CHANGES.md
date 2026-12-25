@@ -38,6 +38,39 @@ WALL = LAYOUT["Fuel Tank/Wall"]
 WALL.mass <<= ALUMINUM.density * WALL.volume
 ```
 
+### Containers
+
+A container is divided into about 200 elements, on a regular grid along the body axes and cut to its shape. Make the map again to get them, and choose how many with `elements=`.
+
+| | |
+|---|---|
+| `elements` | Center of each one, in the body frame [m] |
+| `element_volume` | [m^3] |
+| `element_inertia_per_mass` | About its own center [m^2] |
+| `neighbors` | The pairs that touch, by their number |
+| `neighbor_area` | Open area between each pair [m^2] |
+
+Fly with half and with twice as many. When the answer no longer changes, there are enough.
+
+
+## Commodity
+
+Anything that moves, drains, fills or burns inside of a body. You say how much is in each element, and it works out what that does to the body.
+
+```python
+TANK = LAYOUT["Fuel Tank/Volume"]
+
+FUEL = Commodity("Fuel", VEHICLE, masses=FUEL_IN_EACH_ELEMENT, positions=TANK.elements, inertias_per_mass=TANK.element_inertia_per_mass)
+INERTIA = Inertia("Inertia", VEHICLE, masses=[LAYOUT, FUEL])
+```
+
+How it moves is up to you, in a component of your own that sets the mass in each element. A few things to know:
+
+- It has to change smoothly. Fluid that jumps to a new place in an instant, or empties one element at a time, makes the solver fail or slow down.
+- Give `velocities` for anything that swirls. Without them, what moves between elements is taken to move together as one.
+- The positions can change too, for something that slides.
+- Without `accuracy=`, how fast it moves is only worked out roughly.
+
 
 ## Dynamics
 
@@ -99,7 +132,7 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 | **Layout** | Mass, CG and inertia of the parts | `Layout`, `Inertia` |
 | **Dynamics** | Position, velocity, attitude, acceleration | `Dynamics` |
 | **Forces** | Thrust and other forces at a point | Part of `Motion` |
-| **Commodities** | Fluids and solids that move, drain or burn; head pressure | `FluidDistribution`, `HeadPressure` |
+| **Commodity** | What a fluid, solid or gas inside does to the body | `FluidDistribution` |
 | **Aerodynamics** | Airspeed, angle of attack, aero forces | `Aerodynamics` |
 | **Sequences** | Apogee, touchdown, stopping a run | `Sequences/Apogee` |
 | **Structures** | Bending, margins, vibration | New, later |
@@ -109,6 +142,7 @@ Not in FullDOF:
 - **Controls**, because control laws belong to a vehicle.
 - **Generators**, because FullDOF only reads finished tables.
 - **Environment**, such as gravity, Coriolis, atmosphere, wind and terrain, because it belongs to one place. It comes in as forces.
+- **How a commodity moves**, such as settling, slosh, burning and head pressure, because there are too many ways. It comes in as the mass in each element.
 - **Materials**, because FullDOF only needs what comes from them, such as the mass of a part.
 - **Monte Carlo**, because FullFlow can already reset, run and save many cases.
 
@@ -134,7 +168,7 @@ These describe Elytra using FullDOF's classes.
 | Group | Contains |
 |---|---|
 | **Layout** | The CAD file, masses and materials |
-| **Commodities** | Which fluid sits in which container |
+| **Commodities** | Which fluid sits in which container, how it moves, and head pressure |
 | **Aerodynamics** | Elytra's aero table and reference sizes |
 | **Environment** | Gravity, Coriolis, launch site, atmosphere, wind, terrain and rail |
 | **Flight, Dispersion** | What to run, and what to perturb |
@@ -151,13 +185,13 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 | [ ] | **0** | None | None | - | Same flight |
 | [ ] | **1** | Fixed mass | Layout | Hand calculation | Same dry mass, CG, inertia |
 | [ ] | **2** | Motion | Dynamics, Forces | Free fall, free spin, constant thrust | Compare with old motion |
-| [ ] | **3** | Changing mass | Commodities | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
+| [ ] | **3** | Changing mass | Commodity | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
 | [ ] | **4** | Earth and air | None | RocketPy's atmosphere and gravity | Same ambient conditions |
 | [ ] | **5** | Aero | Aerodynamics | RocketPy with drag, then stability | Same forces |
-| [ ] | **6** | Flight affecting fluids | Commodities (head pressure) | Not needed | Small, explainable change |
+| [ ] | **6** | Flight affecting fluids | None | Not needed | Small, explainable change |
 | [ ] | **7** | Launch and wind | Sequences | RocketPy with a rail and wind | Clear change |
 | [ ] | **8** | Uncertainty | None | Any run replays exactly | Same nominal flight |
-| [ ] | **Later** | Slosh, structures, parachute | Commodities, Structures, Forces | - | - |
+| [ ] | **Later** | Slosh, structures, parachute | Structures | - | - |
 
 ---
 

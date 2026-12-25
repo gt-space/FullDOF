@@ -14,6 +14,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .BillOfMaterials import read_bill_of_materials
+from .Container import Container
 from .Inertia import offset_inertia
 from .Part import Part
 
@@ -31,7 +32,10 @@ class Layout(Component):
     Use add() for a mass that the CAD leaves out. It becomes a part like the others. The path of
     every part is in layout.parts.
 
-    A container only has a volume and a center. Print the layout to see everything in it.
+    A container is empty space. It is a Container, which is divided into elements for whatever goes
+    in it.
+
+    Print the layout to see everything in it.
 
     The mass, center of gravity and inertia are for all of it together. The first moment rate and
     the internal angular momentum come from parts that are moving, and are zero otherwise."""
@@ -256,13 +260,27 @@ class Layout(Component):
     def _make_container(self, path):
 
         i = self._containers["path"].index(path)
+        divided = {}
 
-        container = Component(f"{self.name}/{path}", self.network)
+        # A map that was made before there were elements has none
+        if self._elements:
+            volume = rows_of(self._elements, "volume", i)
 
-        container.volume = State(float(self._containers["volume"][i]))
-        container.center = StateArray(self._containers["center"][i])
+            divided = {
+                "elements": rows_of(self._elements, "center", i),
+                "element_volume": volume,
+                "element_inertia_per_mass": rows_of(self._elements, "inertia_per_density", i) / volume[:, None, None],
+                "neighbors": rows_of(self._neighbors, "pair", i),
+                "neighbor_area": rows_of(self._neighbors, "area", i),
+            }
 
-        return container
+        return Container(
+            f"{self.name}/{path}",
+            self.network,
+            volume=float(self._containers["volume"][i]),
+            center=self._containers["center"][i],
+            **divided,
+        )
 
 
     # ---- Reading Files ---- #
@@ -271,6 +289,8 @@ class Layout(Component):
         with h5py.File(map_file, "r") as file:
             self._parts = read_table(file["parts"])
             self._containers = read_table(file["containers"])
+            self._elements = read_table(file["elements"]) if "elements" in file else {}
+            self._neighbors = read_table(file["neighbors"]) if "neighbors" in file else {}
 
         names = [path.split("/")[-1] for path in self._parts["path"]]
         listed = read_bill_of_materials(bill_of_materials, names)
@@ -317,6 +337,11 @@ def read_table(group):
         table.setdefault(column, [])
 
     return table
+
+
+# ---- What Belongs to One Container ---- #
+def rows_of(table, column, container):
+    return np.array([row for row, owner in zip(table.get(column, []), table.get("container", [])) if owner == container])
 
 
 # ---- Pieces of a Printed Table ---- #
