@@ -7,7 +7,7 @@ from fullflow import (
 )
 
 from .Kinematics import evaluate_kinematics, placement, placement_rate
-from .Kinetics import momentum_from, momentum_rate
+from .Kinetics import momentum_from, momentum_inside, momentum_rate
 
 
 class Body(Component):
@@ -50,6 +50,8 @@ class Body(Component):
         body_to_launch: StateArray[3, 3] = None,
         center_of_gravity_position: StateArray[3] = None,
         integrated: StateArray[13] = None,
+        inside: StateArray[6] = None,
+        absorbed: StateArray[6] = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
         staged: State = None,
         stopped: State = 0.0,
     ):
@@ -58,12 +60,20 @@ class Body(Component):
 
     @property
     def ignored_export_attributes(self):
-        return {"integrated", "staged", "stopped"}
+        return {"integrated", "inside", "absorbed", "staged", "stopped"}
 
 
     def evaluate_states(self):
 
         evaluate_kinematics(self)
+
+        self.inside.value = momentum_inside(self)
+
+        # Whatever holds the body takes the push of mass that starts or stops moving inside of it
+        if self.is_free():
+            self.absorbed.value = self.absorbed.previous
+        else:
+            self.absorbed.value = self.absorbed.previous + self.inside.value - self.inside.previous
 
         self.integrated.value = self.integrated_from(
             self.position.value,
@@ -77,9 +87,13 @@ class Body(Component):
         """What is integrated, for a given motion: momentum, angular momentum, position and attitude."""
 
         return np.concatenate((
-            momentum_from(self, velocity, attitude, omega),
+            momentum_from(self, velocity, attitude, omega) - self.absorbed.value,
             placement(self, position, attitude),
         ))
+
+
+    def is_free(self):
+        return self.free.value > 0.5 and self.stopped.value < 0.5
 
 
     def held_rate(self):
@@ -103,7 +117,7 @@ class Body(Component):
     @property
     def dynamics(self):
 
-        if self.free.value > 0.5 and self.stopped.value < 0.5:
+        if self.is_free():
             rate = np.concatenate((momentum_rate(self), placement_rate(self)))
         else:
             rate = self.held_rate()

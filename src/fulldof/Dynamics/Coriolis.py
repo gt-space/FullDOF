@@ -30,7 +30,7 @@ class Coriolis(Component):
 
         launch_to_body = self.body.body_to_launch.value.T
         Omega = launch_to_body @ self.earth_rate.value
-        momentum = launch_to_body @ self.body.integrated.value[:3]
+        momentum = launch_to_body @ (self.body.integrated.value[:3] + self.body.absorbed.value[:3])
 
         self.force.value = -2.0 * np.cross(Omega, momentum)
 

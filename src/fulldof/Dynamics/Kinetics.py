@@ -48,6 +48,15 @@ def momentum_from(body, velocity, attitude, omega):
     ))
 
 
+def momentum_inside(body):
+    """The part of both that is from mass that moves inside, in launch axes."""
+
+    J, K = internal_momentum(body)
+    R = body.body_to_launch.value
+
+    return np.concatenate((R @ J, R @ K))
+
+
 def joined_motion(bodies):
     """Position, velocity, attitude and angular velocity of several bodies, if they locked together now.
 
