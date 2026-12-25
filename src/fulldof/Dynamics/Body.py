@@ -11,10 +11,11 @@ from .Kinetics import momentum_from, momentum_rate
 
 
 class Body(Component):
-    """A rigid object with six degrees of freedom, moved by its loads.
+    """A rigid object with six degrees of freedom, moved by the loads on it.
+
+    To put one on it, make a Load with this as its body. Nothing else acts on it.
 
     inertia             an Inertia or a Layout
-    loads               a list of Load. Nothing acts on the body that is not in it.
 
     Where it is and how it moves. What you give these is the start:
 
@@ -37,7 +38,6 @@ class Body(Component):
         name: str,
         network: Network,
         inertia: Component,
-        loads: list[Component],
         position: StateArray[3] = (0.0, 0.0, 0.0),
         velocity: StateArray[3] = (0.0, 0.0, 0.0),
         attitude: StateArray[4] = (1.0, 0.0, 0.0, 0.0),
@@ -51,6 +51,7 @@ class Body(Component):
         stopped: State = 0.0,
     ):
         self.setup()
+        self.loads = []
 
     @property
     def ignored_export_attributes(self):

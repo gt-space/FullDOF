@@ -10,6 +10,7 @@ from fullflow import (
 class Load(Component):
     """A force on a Body, and where it acts.
 
+    body            the Body it acts on
     force           in body axes [N]
     position        where it acts, in the body frame [m]
     moment          any extra twist, in body axes [N m]. The one from the force acting away from
@@ -26,6 +27,7 @@ class Load(Component):
         self,
         name: str,
         network: Network,
+        body: Component,
         force: State,
         position: State = (0.0, 0.0, 0.0),
         moment: StateArray[3] = (0.0, 0.0, 0.0),
@@ -34,6 +36,7 @@ class Load(Component):
         total_moment: StateArray[3] = None,
     ):
         self.setup()
+        self.body.loads.append(self)
 
     def evaluate_states(self):
 

@@ -25,7 +25,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 | `Stage.py` | Hands the motion of one or more bodies to others |
 | `Frames.py` | Quaternions |
 
-The mass, center of gravity and inertia come from `Layout`. Every force comes in as a `Load`, including gravity and the effects of a turning frame. If it is not in the list of loads, it does not act on the body.
+The mass, center of gravity and inertia come from `Layout`. Every force comes in as a `Load`, including gravity and the effects of a turning frame. If there is no `Load` for it, it does not act on the body.
 
 
 ## Frames
@@ -185,7 +185,7 @@ class Weight(Component):
         network: Network,
         body: Component,
         gravity: StateArray[3],
-        force: StateArray[3],
+        force: StateArray[3] = None,
     ):
         self.setup()
 
@@ -194,12 +194,10 @@ class Weight(Component):
         self.force.value = self.body.inertia.mass.value * R.T @ self.gravity.value
 
 
-FORCE = StateArray([0.0, 0.0, 0.0])
+BODY = Body("Body", NETWORK, inertia=INERTIA)
+WEIGHT = Weight("Weight", NETWORK, body=BODY, gravity=(0.0, 0.0, -9.81))
 
-WEIGHT = Load("Weight", NETWORK, force=FORCE, position=INERTIA.center_of_gravity)
-BODY = Body("Body", NETWORK, inertia=INERTIA, loads=[WEIGHT])
-
-Weight("Weight Force", NETWORK, body=BODY, gravity=(0.0, 0.0, -9.81), force=FORCE)
+Load("Weight Load", NETWORK, body=BODY, force=WEIGHT.force, position=INERTIA.center_of_gravity)
 ```
 
 Dynamics needs no change for a new kind of load.
