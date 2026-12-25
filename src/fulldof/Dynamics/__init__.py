@@ -1,10 +1,10 @@
 from .Body import Body
-from .Load import Load
+from .Force import Force
 from .Stage import Stage
 
 
 __all__ = [
     "Body",
-    "Load",
+    "Force",
     "Stage",
 ]

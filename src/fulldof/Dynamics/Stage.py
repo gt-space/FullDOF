@@ -15,7 +15,7 @@ class Stage(Component):
     start           the stage starts when this becomes 1, and never goes back
 
     Each body starts with the position, velocity, attitude and angular velocity of the previous one.
-    How it moves after that depends on its own inertia and loads.
+    How it moves after that depends on its own inertia and forces.
 
     When several join, they line up with the attitude of the first one, and their total momentum and
     angular momentum stay the same. The stage has to start when they are where they fit together.

@@ -1,6 +1,6 @@
 # Dynamics
 
-Dynamics takes a mass and any loads on it, and works out how it moves in six degrees of freedom. It does not know what the loads are or where they come from.
+Dynamics takes a mass and any forces on it, and works out how it moves in six degrees of freedom. It does not know what the forces are or where they come from.
 
 - [Who does what](#who-does-what)
 - [Frames](#frames)
@@ -10,7 +10,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 - [Kinematics](#kinematics)
 - [How it is solved](#how-it-is-solved)
 - [Holding a body, and changing stage](#holding-a-body-and-changing-stage)
-- [Adding a load](#adding-a-load)
+- [Adding a force](#adding-a-force)
 - [What it assumes](#what-it-assumes)
 
 
@@ -18,24 +18,24 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 
 | File | What it does |
 |---|---|
-| `Load.py` | One load: a force, where it acts, and any mass that leaves there |
-| `Kinetics.py` | Momentum, and how the loads change it |
+| `Force.py` | One force: how strong it is, where it acts, and any mass that leaves there |
+| `Kinetics.py` | Momentum, and how the forces change it |
 | `Kinematics.py` | Position and attitude, and how the motion changes them |
 | `Body.py` | Puts the two together and gives them to the solver |
 | `Stage.py` | Hands the motion of one or more bodies to others |
 | `Frames.py` | Quaternions |
 
-The mass, center of gravity and inertia come from `Layout`. Every force comes in as a `Load`, including gravity and the effects of a turning frame. If there is no `Load` for it, it does not act on the body.
+The mass, center of gravity and inertia come from `Layout`. Everything that pushes on a body is a `Force`, including gravity and the effects of a turning frame. If there is no `Force` for it, it does not act on the body.
 
 
 ## Frames
 
 | Frame | Used for |
 |---|---|
-| **Body** | Fixed to the body. Loads, positions on the body, the center of gravity and the inertia are in it. |
+| **Body** | Fixed to the body. Forces, positions on the body, the center of gravity and the inertia are in it. |
 | **Launch** | Where the motion is tracked: position, velocity, attitude and momentum |
 
-The equations treat the launch frame as one that does not accelerate or turn. If it does, that has to come in as a load.
+The equations treat the launch frame as one that does not accelerate or turn. If it does, that has to come in as a force.
 
 $R$ is the matrix that takes a vector from body axes to launch axes.
 
@@ -49,8 +49,8 @@ $R$ is the matrix that takes a vector from body axes to launch axes.
 | $I$ | Inertia about the center of gravity | Body |
 | $v$ | Velocity of the body origin | Body |
 | $\omega$ | Angular velocity | Body |
-| $F_i,\ M_i$ | Force and extra moment of a load | Body |
-| $r_i$ | Where a load acts, from the body origin | Body |
+| $F_i,\ M_i$ | A force, and its extra moment | Body |
+| $r_i$ | Where a force acts, from the body origin | Body |
 | $\dot m_i$ | Mass leaving at $r_i$, below zero for mass coming in | |
 | $J,\ K$ | Momentum and angular momentum of mass that moves inside the body | Body |
 | $P,\ H$ | Momentum, and angular momentum about the center of gravity | Launch |
@@ -58,7 +58,7 @@ $R$ is the matrix that takes a vector from body axes to launch axes.
 
 ## The Idea
 
-The momentum is integrated, not the velocity. Loads change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. The velocity is then whatever gives that momentum with the mass there is now.
+The momentum is integrated, not the velocity. Forces change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. The velocity is then whatever gives that momentum with the mass there is now.
 
 Thirteen numbers are integrated:
 
@@ -69,7 +69,7 @@ Thirteen numbers are integrated:
 | 3 | Position of the center of gravity | Velocity |
 | 4 | Attitude quaternion | Angular velocity |
 
-They are in launch axes. In body axes they would turn with the body even with no load on it, and the solver would slowly lose some of them.
+They are in launch axes. In body axes they would turn with the body even with no force on it, and the solver would slowly lose some of them.
 
 The angular momentum is about the center of gravity. About the body origin it would be mostly from the body moving along, and small errors in that would show up in the rotation.
 
@@ -98,13 +98,13 @@ The center of gravity moves along the body at
 
 $$\dot c = \frac{1}{m}\left[\frac{d(mc)}{dt} + c \sum_i \dot m_i\right]$$
 
-### How the loads change it
+### How the forces change it
 
 $$\dot P = R \sum_i \Big[\,F_i - \dot m_i\,(v + \omega \times r_i)\,\Big]$$
 
 $$\dot H = R \sum_i \Big[\,M_i + (r_i - c) \times F_i - \dot m_i\,(r_i - c) \times \big(\omega \times (r_i - c) - \dot c\big)\,\Big]$$
 
-The parts with $F_i$ and $M_i$ are the load itself. The parts with $\dot m_i$ are the momentum that leaving mass had from moving along with the body. How it is pushed out is part of $F_i$.
+The parts with $F_i$ and $M_i$ are the force itself. The parts with $\dot m_i$ are the momentum that leaving mass had from moving along with the body. How it is pushed out is part of $F_i$.
 
 Without the $\dot m_i$ parts, the mass would drop while the momentum stayed the same, and the body would speed up with nothing pushing it.
 
@@ -140,10 +140,10 @@ FullFlow finds the velocity, angular velocity, position and attitude whose momen
 In the code:
 
 1. `evaluate_states` works out where the body is (`evaluate_kinematics`), and its thirteen numbers from the motion (`momentum_from`, `placement`).
-2. The loads are worked out. They can use the motion of the body.
+2. The forces are worked out. They can use the motion of the body.
 3. `dynamics` works out the rates (`momentum_rate`, `placement_rate`) and gives everything to FullFlow.
 
-The rates are in `dynamics` and not in `evaluate_states`, so that a load can depend on the motion without the two waiting for each other.
+The rates are in `dynamics` and not in `evaluate_states`, so that a force can depend on the motion without the two waiting for each other.
 
 The acceleration of the body origin is `velocity.derivative`. It includes mass that speeds up or slows down inside the body, because that is part of $J$.
 
@@ -152,7 +152,7 @@ Solve with `accuracy=`. FullFlow then picks its own steps. With a fixed step, th
 
 ## Holding a Body, and Changing Stage
 
-When `free` is 0, the loads do not move the body. They are replaced by whatever gives it the thirteen numbers it has to have:
+When `free` is 0, the forces do not move the body. They are replaced by whatever gives it the thirteen numbers it has to have:
 
 $$\frac{(\text{numbers it has to have}) - (\text{numbers it had})}{\Delta t}$$
 
@@ -173,9 +173,9 @@ where $m$ and $I$ are for all of them, placed as they are in their layouts. $J$ 
 `Stage` sets `free`, `staged` and `stopped`.
 
 
-## Adding a Load
+## Adding a Force
 
-A load gives a force in body axes. If it is known in launch axes, turn it with the transpose of `body_to_launch`. This is a constant force on every kilogram, which acts at the center of gravity:
+A `Force` is in body axes. If it is known in launch axes, turn it with the transpose of `body_to_launch`. This one is constant for every kilogram, which acts at the center of gravity:
 
 ```python
 class Weight(Component):
@@ -197,15 +197,15 @@ class Weight(Component):
 BODY = Body("Body", NETWORK, inertia=INERTIA)
 WEIGHT = Weight("Weight", NETWORK, body=BODY, gravity=(0.0, 0.0, -9.81))
 
-Load("Weight Load", NETWORK, body=BODY, force=WEIGHT.force, position=INERTIA.center_of_gravity)
+Force("Weight Force", NETWORK, body=BODY, force=WEIGHT.force, position=INERTIA.center_of_gravity)
 ```
 
-Dynamics needs no change for a new kind of load.
+Dynamics needs no change for a new kind of force.
 
 
 ## What It Assumes
 
 - The body is rigid, apart from parts that are moved on purpose and mass that flows.
-- Leaving mass leaves at the position of its load.
+- Leaving mass leaves at the position of its force.
 - Mass that moves inside has no angular momentum about the body origin, unless it gives one.
 - Bodies in a `Stage` have the same body origin and axes.

@@ -43,7 +43,7 @@ WALL.mass <<= ALUMINUM.density * WALL.volume
 
 ### `Body`
 
-Anything that moves because of the loads on it.
+Anything that moves because of the forces on it.
 
 ```python
 ROCKET = Body("Rocket", VEHICLE, inertia=INERTIA, position=..., velocity=..., attitude=..., angular_velocity=...)
@@ -53,17 +53,17 @@ The position and velocity are of the body origin, in the launch frame. Those fou
 
 The equations are in [DYNAMICS.md](DYNAMICS.md).
 
-### `Load`
+### `Force`
 
-A force on a body, and where it acts. The force and position are three numbers, or one row of three for each point.
+What pushes on a body, and where. The force and position are three numbers, or one row of three for each point.
 
 ```python
-Load("Thrust", VEHICLE, body=ROCKET, force=StateArray([THRUST_FORCE, 0.0, 0.0]), position=(-9.6, 0.0, 0.0), mass_flow=ENGINE_FLOW)
+Force("Thrust", VEHICLE, body=ROCKET, force=StateArray([THRUST_FORCE, 0.0, 0.0]), position=(-9.6, 0.0, 0.0), mass_flow=ENGINE_FLOW)
 ```
 
 `mass_flow` is mass that leaves there. Without it on an engine, the vehicle speeds up more than it should.
 
-Nothing else acts on a body. Gravity and the effects of a turning planet are loads too, from your side.
+Nothing else acts on a body. Gravity and the effects of a turning planet are forces too, from your side.
 
 ### `Stage`
 
@@ -98,9 +98,9 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 |---|---|---|
 | **Layout** | Mass, CG and inertia of the parts | `Layout`, `Inertia` |
 | **Dynamics** | Position, velocity, attitude, acceleration | `Dynamics` |
-| **Loads** | Thrust and other forces at a point | Part of `Motion` |
+| **Forces** | Thrust and other forces at a point | Part of `Motion` |
 | **Commodities** | Fluids and solids that move, drain or burn; head pressure | `FluidDistribution`, `HeadPressure` |
-| **Aerodynamics** | Airspeed, angle of attack, aero loads | `Aerodynamics` |
+| **Aerodynamics** | Airspeed, angle of attack, aero forces | `Aerodynamics` |
 | **Sequences** | Apogee, touchdown, stopping a run | `Sequences/Apogee` |
 | **Structures** | Bending, margins, vibration | New, later |
 
@@ -108,7 +108,7 @@ Not in FullDOF:
 
 - **Controls**, because control laws belong to a vehicle.
 - **Generators**, because FullDOF only reads finished tables.
-- **Environment**, such as gravity, Coriolis, atmosphere, wind and terrain, because it belongs to one place. It comes in as loads.
+- **Environment**, such as gravity, Coriolis, atmosphere, wind and terrain, because it belongs to one place. It comes in as forces.
 - **Materials**, because FullDOF only needs what comes from them, such as the mass of a part.
 - **Monte Carlo**, because FullFlow can already reset, run and save many cases.
 
@@ -150,14 +150,14 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 |---|---|---|---|---|---|
 | [ ] | **0** | None | None | - | Same flight |
 | [ ] | **1** | Fixed mass | Layout | Hand calculation | Same dry mass, CG, inertia |
-| [ ] | **2** | Motion | Dynamics, Loads | Free fall, free spin, constant thrust | Compare with old motion |
+| [ ] | **2** | Motion | Dynamics, Forces | Free fall, free spin, constant thrust | Compare with old motion |
 | [ ] | **3** | Changing mass | Commodities | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
 | [ ] | **4** | Earth and air | None | RocketPy's atmosphere and gravity | Same ambient conditions |
-| [ ] | **5** | Aero | Aerodynamics | RocketPy with drag, then stability | Same loads |
+| [ ] | **5** | Aero | Aerodynamics | RocketPy with drag, then stability | Same forces |
 | [ ] | **6** | Flight affecting fluids | Commodities (head pressure) | Not needed | Small, explainable change |
 | [ ] | **7** | Launch and wind | Sequences | RocketPy with a rail and wind | Clear change |
 | [ ] | **8** | Uncertainty | None | Any run replays exactly | Same nominal flight |
-| [ ] | **Later** | Slosh, structures, parachute | Commodities, Structures, Loads | - | - |
+| [ ] | **Later** | Slosh, structures, parachute | Commodities, Structures, Forces | - | - |
 
 ---
 

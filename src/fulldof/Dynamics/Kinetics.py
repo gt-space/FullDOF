@@ -1,4 +1,4 @@
-"""The momentum of a Body, and how its loads change it.
+"""The momentum of a Body, and how the forces on it change it.
 
 m, c and I are the mass, center of gravity and inertia. J and K are the momentum and angular
 momentum of the mass that moves inside the body or on its way out, in body axes."""
@@ -13,8 +13,8 @@ def internal_momentum(body):
 
     J = body.inertia.first_moment_rate.value
 
-    for load in body.loads:
-        J = J + load.mass_flow.value * load.exit_position()
+    for item in body.forces:
+        J = J + item.mass_flow.value * item.exit_position()
 
     K = body.inertia.internal_angular_momentum.value - np.cross(body.inertia.center_of_gravity.value, J)
 
@@ -26,8 +26,8 @@ def center_of_gravity_rate(body):
 
     rate = body.inertia.first_moment_rate.value
 
-    for load in body.loads:
-        rate = rate + load.mass_flow.value * body.inertia.center_of_gravity.value
+    for item in body.forces:
+        rate = rate + item.mass_flow.value * body.inertia.center_of_gravity.value
 
     return rate / body.inertia.mass.value
 
@@ -103,7 +103,7 @@ def center_of_gravity_velocity(body):
 
 
 def momentum_rate(body):
-    """How fast the momentum changes because of the loads, in launch axes."""
+    """How fast the momentum changes because of the forces, in launch axes."""
 
     c = body.inertia.center_of_gravity.value
     c_rate = center_of_gravity_rate(body)
@@ -114,14 +114,14 @@ def momentum_rate(body):
     force = np.zeros(3)
     moment = np.zeros(3)        # about the center of gravity
 
-    for load in body.loads:
+    for item in body.forces:
 
-        force = force + load.total_force.value
-        moment = moment + load.total_moment.value - np.cross(c, load.total_force.value)
+        force = force + item.total_force.value
+        moment = moment + item.total_moment.value - np.cross(c, item.total_force.value)
 
         # Mass that leaves takes its momentum with it
-        mass_flow = load.mass_flow.value
-        r = load.exit_position()
+        mass_flow = item.mass_flow.value
+        r = item.exit_position()
 
         force = force - mass_flow * (v + np.cross(omega, r))
         moment = moment - mass_flow * np.cross(r - c, np.cross(omega, r - c) - c_rate)

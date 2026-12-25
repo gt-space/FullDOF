@@ -4,15 +4,15 @@ FullDOF: 6DOF flight simulation for any vehicle, solved together with its fluid 
 
 __version__ = "0.0.1"
 
-from fulldof.Dynamics import Body, Load, Stage
+from fulldof.Dynamics import Body, Force, Stage
 from fulldof.Layout import Inertia, Layout, LayoutGenerator
 
 
 __all__ = [
     "Body",
+    "Force",
     "Inertia",
     "Layout",
     "LayoutGenerator",
-    "Load",
     "Stage",
 ]

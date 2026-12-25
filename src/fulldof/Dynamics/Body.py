@@ -11,9 +11,9 @@ from .Kinetics import momentum_from, momentum_rate
 
 
 class Body(Component):
-    """A rigid object with six degrees of freedom, moved by the loads on it.
+    """A rigid object with six degrees of freedom, moved by the forces on it.
 
-    To put one on it, make a Load with this as its body. Nothing else acts on it.
+    To put one on it, make a Force with this as its body. Nothing else acts on it.
 
     inertia             an Inertia or a Layout
 
@@ -23,7 +23,7 @@ class Body(Component):
     velocity            of the body origin, in the launch frame [m/s]
     attitude            quaternion from body axes to launch axes, scalar first
     angular_velocity    in body axes [rad/s]
-    free                1 lets the loads move it, and 0 holds it still. A Stage sets this for its bodies.
+    free                1 lets the forces move it, and 0 holds it still. A Stage sets this for its bodies.
 
     Worked out from those:
 
@@ -51,7 +51,7 @@ class Body(Component):
         stopped: State = 0.0,
     ):
         self.setup()
-        self.loads = []
+        self.forces = []
 
     @property
     def ignored_export_attributes(self):

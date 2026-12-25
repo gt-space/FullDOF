@@ -7,7 +7,7 @@ from fullflow import (
 )
 
 
-class Load(Component):
+class Force(Component):
     """A force on a Body, and where it acts.
 
     body            the Body it acts on
@@ -17,7 +17,7 @@ class Load(Component):
                     the center of gravity is added by the Body.
     mass_flow       mass that leaves the body there [kg/s], or below zero for mass that comes in
 
-    The force and position are three numbers each, or one row of three for every point of a load
+    The force and position are three numbers each, or one row of three for every point of a force
     that is spread out. Use one State that holds an array when there are many points.
 
     The mass flow only takes away the momentum that the mass had from moving along with the body.
@@ -36,7 +36,7 @@ class Load(Component):
         total_moment: StateArray[3] = None,
     ):
         self.setup()
-        self.body.loads.append(self)
+        self.body.forces.append(self)
 
     def evaluate_states(self):
 
