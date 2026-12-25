@@ -67,13 +67,16 @@ The equations are in [DYNAMICS.md](src/fulldof/Dynamics/DYNAMICS.md).
 
 ### `Stage`
 
-One body becoming others, for any big change of layout.
+One body becoming others, several becoming one, or one with a new layout.
 
 ```python
 Stage("Second Stage", VEHICLE, previous=STACK, bodies=[BOOSTER, UPPER_STAGE], start=SEPARATED)
+Stage("Docking", VEHICLE, previous=[CHASER, TARGET], bodies=[JOINED], start=DOCKED)
 ```
 
 When `start` becomes 1, `previous` stops and the `bodies` fly on from where it was. Until then they move along with it.
+
+Bodies that join keep their total momentum and angular momentum, and line up with the first one. Give each one the origin and axes of the joined layout, so that they are all at the same position and attitude when they fit together.
 
 ### Accuracy
 

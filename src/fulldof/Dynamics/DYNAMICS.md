@@ -22,7 +22,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 | `Kinetics.py` | Momentum, and how the loads change it |
 | `Kinematics.py` | Position and attitude, and how the motion changes them |
 | `Body.py` | Puts the two together and gives them to the solver |
-| `Stage.py` | Hands the motion of one body to others |
+| `Stage.py` | Hands the motion of one or more bodies to others |
 | `Frames.py` | Quaternions and rotations |
 
 The mass, center of gravity and inertia come from `Layout`. Every force comes in as a `Load`, including gravity and the effects of a turning frame. If it is not in the list of loads, it does not act on the body.
@@ -159,10 +159,16 @@ $$\frac{(\text{numbers it has to have}) - (\text{numbers it had})}{\Delta t}$$
 | Body | Numbers it has to have |
 |---|---|
 | Held by itself | The motion it had, so it stays still |
-| Waiting for its `Stage` | The motion of the previous body, with its own mass |
+| Waiting for its `Stage` | The motion of the previous body, or of several locked together, with its own mass |
 | Stopped by a `Stage` | The motion it had |
 
 When a stage starts, each of its bodies already has the right momentum for its own mass, so nothing jumps.
+
+When several bodies lock together, they line up with the attitude of the first one. With their total momentum $P$, and their total angular momentum $H$ about the center of gravity of all of them, the motion is
+
+$$v_\text{cg} = \frac{P}{m} \qquad \omega = I^{-1} R^T H$$
+
+where $m$ and $I$ are for all of them, placed as they are in their layouts. $J$ and $K$ are left out of $P$ and $H$ here, because each new body has its own.
 
 `Stage` sets `free`, `staged` and `stopped`.
 
