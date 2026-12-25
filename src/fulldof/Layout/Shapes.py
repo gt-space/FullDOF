@@ -1,9 +1,7 @@
 """Measures solids from the CAD reader, and divides them into elements."""
 
 import numpy as np
-
-
-MILLIMETER = 1e-3           # STEP files are read in millimeters
+from scipy.constants import milli       # STEP files are read in millimeters
 
 
 # ---- Volume [m^3], Center [m], and Inertia About That Center for a Density of One [m^5] ---- #
@@ -12,9 +10,9 @@ def measure(solid):
     from build123d import CenterOf
 
     return (
-        solid.volume * MILLIMETER**3,
-        np.array(tuple(solid.center(CenterOf.MASS))) * MILLIMETER,
-        np.array(solid.matrix_of_inertia) * MILLIMETER**5,
+        solid.volume * milli**3,
+        np.array(tuple(solid.center(CenterOf.MASS))) * milli,
+        np.array(solid.matrix_of_inertia) * milli**5,
     )
 
 
@@ -51,7 +49,11 @@ def divide(solids, count):
     for cell in np.ndindex(*shape):
 
         corner = low + np.array(cell) * size
-        box = Pos(*(corner + size / 2)) * Box(*size)
+
+        # The outer boxes reach past the solids. A rounded end that only just touches one can be lost.
+        start = corner - size * (np.array(cell) == 0)
+        end = corner + size * (1 + (np.array(cell) == shape - 1))
+        box = Pos(*((start + end) / 2)) * Box(*(end - start))
         pieces = []
 
         for solid in solids:
@@ -63,6 +65,11 @@ def divide(solids, count):
             number[cell] = len(elements)
             elements.append(combine([measure(piece) for piece in pieces]))
             sides.append([flat_areas(pieces, edge) for edge in (corner, corner + size)])
+
+    whole = sum(solid.volume for solid in solids) * milli**3
+
+    if abs(sum(volume for volume, _, _ in elements) - whole) > 1e-3 * whole:
+        raise ValueError("The elements do not add up to the container. Try another number of them.")
 
     neighbors = []
 
@@ -88,6 +95,6 @@ def flat_areas(pieces, corner):
     for face in (face for piece in pieces for face in piece.faces()):
         box = face.bounding_box()
         low, high = np.array(tuple(box.min)), np.array(tuple(box.max))
-        areas += face.area * MILLIMETER**2 * ((np.abs(low - corner) < 1e-4) & (np.abs(high - corner) < 1e-4))
+        areas += face.area * milli**2 * ((np.abs(low - corner) < 1e-4) & (np.abs(high - corner) < 1e-4))
 
     return areas

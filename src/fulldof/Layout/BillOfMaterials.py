@@ -1,9 +1,11 @@
 import csv
 import re
 
+from scipy.constants import gram, ounce, pound
+
 
 NAMES = ("part number", "part name", "name")
-UNITS = {"kg": 1.0, "g": 0.001, "lb": 0.45359237, "lbs": 0.45359237, "lbm": 0.45359237, "oz": 0.028349523125}
+UNITS = {"kg": 1.0, "g": gram, "lb": pound, "lbs": pound, "lbm": pound, "oz": ounce}
 
 NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?"
 

@@ -4,8 +4,9 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+from scipy.constants import milli
 
-from .Shapes import MILLIMETER, combine, divide, measure
+from .Shapes import combine, divide, measure
 
 
 class LayoutGenerator:
@@ -107,7 +108,7 @@ class LayoutGenerator:
         if not np.any(z) or abs(x @ y) > 1e-6 * np.linalg.norm(x) * np.linalg.norm(y):
             raise ValueError("The x and y axes have to be perpendicular")
 
-        frame = Plane(origin=tuple(self.origin / MILLIMETER), x_dir=tuple(x), z_dir=tuple(z))
+        frame = Plane(origin=tuple(self.origin / milli), x_dir=tuple(x), z_dir=tuple(z))
 
         return Location(frame).inverse()
 

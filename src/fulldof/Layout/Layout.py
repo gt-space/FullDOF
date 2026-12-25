@@ -12,6 +12,7 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
+from scipy.constants import liter
 
 from .BillOfMaterials import read_bill_of_materials
 from .Container import Container
@@ -166,7 +167,7 @@ class Layout(Component):
         table = new_table(f"{self.network.name} Containers", "Container", "Volume [L]", "x [m]", "y [m]", "z [m]")
 
         for path, volume, center in zip(containers["path"], containers["volume"], containers["center"]):
-            table.add_row(path_text(path), f"{volume * 1000.0:.3f}", *position_text(center))
+            table.add_row(path_text(path), f"{volume / liter:.3f}", *position_text(center))
 
         return table
 
