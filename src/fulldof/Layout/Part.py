@@ -6,7 +6,7 @@ from fullflow import (
     StateArray,
 )
 
-from fulldof.Dynamics.Frames import rotation_to_angular_velocity, rotation_to_matrix
+from .Rotation import rotation_to_angular_velocity, rotation_to_matrix
 
 
 class Part(Component):

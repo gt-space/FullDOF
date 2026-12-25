@@ -5,8 +5,6 @@ momentum of the mass that moves inside the body or on its way out, in body axes.
 
 import numpy as np
 
-from fulldof.Layout.Inertia import offset_inertia
-
 from .Frames import quaternion_to_matrix
 
 
@@ -83,7 +81,8 @@ def joined_motion(bodies):
 
     for body in bodies:
         mass = body.inertia.mass.value
-        I = I + body.inertia.inertia.value + offset_inertia(mass, body.inertia.center_of_gravity.value - c)
+        offset = body.inertia.center_of_gravity.value - c
+        I = I + body.inertia.inertia.value + mass * (offset @ offset * np.eye(3) - np.outer(offset, offset))
 
         spin = body.body_to_launch.value @ body.inertia.inertia.value @ body.angular_velocity.value
         arm = body.center_of_gravity_position.value - position

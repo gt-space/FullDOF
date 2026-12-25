@@ -23,7 +23,7 @@ Dynamics takes a mass and any loads on it, and works out how it moves in six deg
 | `Kinematics.py` | Position and attitude, and how the motion changes them |
 | `Body.py` | Puts the two together and gives them to the solver |
 | `Stage.py` | Hands the motion of one or more bodies to others |
-| `Frames.py` | Quaternions and rotations |
+| `Frames.py` | Quaternions |
 
 The mass, center of gravity and inertia come from `Layout`. Every force comes in as a `Load`, including gravity and the effects of a turning frame. If it is not in the list of loads, it does not act on the body.
 
