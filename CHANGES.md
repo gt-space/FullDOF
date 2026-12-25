@@ -104,10 +104,8 @@ PLANET = Planet(
 GRAVITY = Gravity("Gravity", NETWORK, planet=PLANET, body=BODY)
 CORIOLIS = Coriolis("Coriolis", NETWORK, planet=PLANET, body=BODY)
 
-BODY.loads += [
-    Load("Weight", NETWORK, GRAVITY.force, position=INERTIA.center_of_gravity),
-    Load("Turning Planet", NETWORK, CORIOLIS.force, position=INERTIA.center_of_gravity, moment=CORIOLIS.moment),
-]
+BODY.loads.append(Load("Weight", NETWORK, GRAVITY.force, position=INERTIA.center_of_gravity))
+BODY.loads.append(Load("Turning Planet", NETWORK, CORIOLIS.force, position=INERTIA.center_of_gravity, moment=CORIOLIS.moment))
 ```
 
 `Coriolis` also has the centrifugal force. A rotation rate of zero turns both off. Gravity then leans a little from vertical if the planet is flattened, because down on a real planet includes the centrifugal force.
