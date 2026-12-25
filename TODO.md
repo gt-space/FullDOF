@@ -2,6 +2,249 @@
 
 Done on `performance`: any number of States in the fast step loop, and `.previous` before a run starts.
 
+FullDOF does not have to wait for any of these. The problems were all seen on `performance`, but none of the solutions have been tried, so the speeds to expect are estimates.
+
+
+## Order
+
+1. The three [bugs](#bugs)
+2. [Independent groups](#solve-independent-groups-separately), [shared code](#reuse-code-for-components-of-the-same-class) and [constraints](#a-constraints-property)
+3. [Many cases at once](#run-many-cases-at-once), [jumps](#let-values-jump-at-an-event) and [how inputs change a result](#how-much-each-input-changes-a-result)
+4. The rest
+
+A time step for each group, many cases at once, constraints, jumps, and how inputs change a result all touch the core of the solver. Do those one at a time, with every check in between.
+
+
+## Bugs
+
+### A Step Fails When a Value Jumps Up From Zero
+
+The error of an integrated equation is divided by the size of the new value. When the old value is zero, every wrong guess then gives the same error, and the solver cannot tell which way to go.
+
+```python
+from fullflow import Component, Network, State, Transient
+
+
+class Moving(Component):
+    """Stands still, and then moves at a constant rate."""
+
+    def __init__(self, name: str, network: Network, rate: State, start: State, position: State = None, jump: State = None):
+        self.setup()
+
+    def evaluate_states(self):
+        self.position.value = self.rate.value * max(self.network.time.value - self.start.value, 0.0)
+        self.jump.value = self.position.derivative.value
+
+
+class Total(Component):
+    """The total does not change, so x has to make up for the jump."""
+
+    def __init__(self, name: str, network: Network, jump: State, x: State, total: State = None):
+        self.setup()
+
+    def evaluate_states(self):
+        self.total.value = 14.0 * self.x.value + self.jump.value
+
+    @property
+    def dynamics(self):
+        return [(self.x, self.total, 0.0)]
+
+
+NETWORK = Network("Jump From Zero")
+MOVING = Moving("Moving", NETWORK, rate=200.0, start=0.5)
+TOTAL = Total("Total", NETWORK, jump=MOVING.jump, x=0.0)
+
+Transient(NETWORK).solve(dt=0.05, t_final=1.0)      # stops with TransientStepError
+print(TOTAL.x.value)                                # should be -14.2857
+```
+
+It solves if a constant is added to the total, because the size it is divided by then hardly changes.
+
+- [ ] In the residual scale, leave out `abs(state_new)`, or keep the scale the same for the whole step
+
+### `initialize()` Gives a Wrong Start When Something Is Already Changing
+
+With the same two components, `x` should stay at 5:
+
+```python
+NETWORK = Network("Already Moving")
+MOVING = Moving("Moving", NETWORK, rate=12.0, start=0.0)
+TOTAL = Total("Total", NETWORK, jump=MOVING.jump, x=5.0)
+
+SOLVER = Transient(NETWORK)
+SOLVER.initialize()                                 # without this line, x stays at 5
+SOLVER.solve(dt=0.05, t_final=1.0)
+print(TOTAL.x.value)                                # 3.2857
+```
+
+- [ ] Work out the starting rates before the consistent start, instead of taking them as zero
+
+### Overflow Warnings
+
+A column of the matrix that is all zeros is divided by the smallest number there is. The result is limited afterwards, so the answer is not affected.
+
+- [ ] `Solvers/transient/newton.py`, `reference / np.maximum(column_norm, np.finfo(float).tiny)`: leave out empty columns
+- [ ] `Solvers/nonlinear.py`, `np.median(positive) / np.maximum(norms, np.finfo(float).tiny)`: the same
+
+
+## Speed
+
+### Solve Independent Groups Separately
+
+Parts of a network that share no equation are still solved as one system. These are bodies that fly on their own, for 15 s with `accuracy=1e-5`:
+
+| Bodies | Unknowns | Repeat solve |
+|---|---|---|
+| 1 | 13 | 0.15 s |
+| 8 | 104 | 1.3 s |
+| 15 | 195 | 5.5 s |
+| 16 | 208 | 13 s |
+| 24 | 312 | 26.5 s |
+
+24 solves of one body would take about 4 s. The step from 15 to 16 is where the solver changes, at 200 unknowns.
+
+- [ ] Find the groups that share no equation, and solve each by itself
+- [ ] Solve a group that only follows another one after it
+
+### A Time Step for Each Group
+
+With `accuracy`, the fastest part of a network sets the step for all of it.
+
+- [ ] Let each independent group choose its own steps
+
+### Reuse Code for Components of the Same Class
+
+The first solve of the bodies above takes about 1 s longer than a repeat for one body, and about 9 s longer for 15, although they all run the same code.
+
+- [ ] Compile a class once, and use it for every component that is made from it in the same way
+
+### Run Many Cases at Once
+
+Already in `DESIGN.md`, under "Run many cases together".
+
+- [ ] One compiled model, shared by many cases on several threads
+
+### Skip Components That Are Switched Off
+
+- [ ] A way to say that a component does not have to be evaluated for now
+
+
+## Constraints
+
+### What Works Today
+
+A rigid rod, a rail or a hinge is solved well when the position and the velocity are both held, each with an unknown of its own. These are the errors of a pendulum on a rigid rod after 3 s, with `accuracy=1e-5`:
+
+| Held | Error |
+|---|---|
+| Position | 0.06 m, with accuracy warnings |
+| Velocity | 0.001 m, with an accuracy warning |
+| Position and velocity | 0.00000002 m |
+
+```python
+import numpy as np
+
+
+class Pendulum(Component):
+    """A mass on a rigid rod with a length of 1 m."""
+
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        x: State,
+        y: State,
+        u: State,
+        v: State,
+        pull: State = 0.0,          # of the rod, for each kilogram and meter
+        correction: State = 0.0,    # keeps the length from drifting, and stays near zero
+    ):
+        self.setup()
+
+    @property
+    def dynamics(self):
+        x, y, u, v = self.x.value, self.y.value, self.u.value, self.v.value
+        pull, correction = self.pull.value, self.correction.value
+
+        return [
+            (self.x, u + correction * x),
+            (self.y, v + correction * y),
+            (self.u, -pull * x),
+            (self.v, -pull * y - 9.81),
+        ]
+
+    @property
+    def balances(self):
+        x, y, u, v = self.x.value, self.y.value, self.u.value, self.v.value
+
+        return [
+            (self.pull, x * u + y * v),                             # velocity along the rod
+            (self.correction, 0.5 * (x**2 + y**2 - 1.0)),           # length of the rod
+        ]
+
+
+NETWORK = Network("Pendulum")
+PENDULUM = Pendulum("Pendulum", NETWORK, x=np.sin(1.0), y=-np.cos(1.0), u=0.0, v=0.0)
+
+Transient(NETWORK).solve(dt=0.02, t_final=3.0, accuracy=1e-5)
+print(np.hypot(PENDULUM.x.value, PENDULUM.y.value))                 # 1.0
+```
+
+- [ ] Show this in the README
+- [ ] Add it to the tests of `accuracy`, which `NEXT_STEPS.md` already asks for in section 7
+
+### A `constraints` Property
+
+The user gives only the position equation, and FullFlow works out the velocity one and the correction:
+
+```python
+@property
+def constraints(self):
+    return [(self.pull, self.x.value**2 + self.y.value**2 - 1.0)]
+```
+
+- [ ] Add `constraints` next to `dynamics` and `balances`
+
+### Say What Is Wrong With a Constraint
+
+An unknown that does nothing to its own equation gives "The maximum number of function evaluations is exceeded".
+
+- [ ] Name the unknown and the equation, and say that one has no effect on the other
+
+
+## New Abilities
+
+### Let Values Jump at an Event
+
+For a bounce, a refuel or bodies that join. A State that is integrated cannot be given a new value in the middle of a run.
+
+- [ ] Set chosen States to new values at the instant an event is located
+
+### Stop a Run When a State Becomes 1
+
+`Sequence.abort` needs the condition of a `Sensor`.
+
+- [ ] Let it take a State, such as one that a `Sequence` with `event=True` sets at touchdown
+
+### How Much Each Input Changes a Result
+
+`linearize()` does this at one moment. Over a whole run, it would show how a result such as the largest height depends on every input, without a run for each one.
+
+- [ ] The change of chosen results with chosen inputs, over a whole transient, including the instants of events
+
+### Arrays
+
+- [ ] Integrate one State that holds an array. It is an error today, and a `StateArray` with 1,000 values is slow
+- [ ] Let a `Sequence` set a `StateArray`, and not only one number
+- [ ] Save large arrays only when they are asked for. Three arrays of 100 numbers, with the positions they belong to, made a file of 35 MB for a run of 40 s
+
+
+## Goals to Add
+
+- [ ] **Size.** 20 separate copies of a model take no more than 20 times as long as one
+- [ ] **The same answer at every run.** Whether a solve runs in Python or on compiled code should be decided by counting work and not by timing it. `PROGRESS.md` has this as open
+- [ ] **More test models.** Many bodies, constraints, a sudden start from zero, and large arrays
+
 
 ## Remove the Built-In `Actuator`
 
