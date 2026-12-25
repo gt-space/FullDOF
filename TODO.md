@@ -9,8 +9,9 @@ FullDOF does not have to wait for any of these. The problems were all seen on `p
 
 1. The three [bugs](#bugs)
 2. [Independent groups](#solve-independent-groups-separately), [shared code](#reuse-code-for-components-of-the-same-class) and [constraints](#a-constraints-property)
-3. [Many cases at once](#run-many-cases-at-once), [jumps](#let-values-jump-at-an-event) and [how inputs change a result](#how-much-each-input-changes-a-result)
-4. The rest
+3. [Compiled steps for `accuracy`](#compile-the-steps-of-accuracy) and [arrays that can be integrated](#arrays)
+4. [Many cases at once](#run-many-cases-at-once), [jumps](#let-values-jump-at-an-event) and [how inputs change a result](#how-much-each-input-changes-a-result)
+5. The rest
 
 A time step for each group, many cases at once, constraints, jumps, and how inputs change a result all touch the core of the solver. Do those one at a time, with every check in between.
 
@@ -117,6 +118,12 @@ With `accuracy`, the fastest part of a network sets the step for all of it.
 The first solve of the bodies above takes about 1 s longer than a repeat for one body, and about 9 s longer for 15, although they all run the same code.
 
 - [ ] Compile a class once, and use it for every component that is made from it in the same way
+
+### Compile the Steps of `accuracy`
+
+The small steps that `accuracy` takes are still directed from Python, and `RESULTS.md` says that this is a large part of the time. Every run that uses `accuracy` would gain from it. A second-order method is not needed as well: on a spinning body, `accuracy=1e-5` had about 20 times less error than one, with a quarter of the steps.
+
+- [ ] Direct the small steps, their combination and the choice of the next step from compiled code
 
 ### Run Many Cases at Once
 
