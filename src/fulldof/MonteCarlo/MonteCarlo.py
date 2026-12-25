@@ -1,14 +1,10 @@
-import sys
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
-from importlib import import_module
-from multiprocessing import get_context
 
 from fullflow import Network
 from rich.progress import track
 
-from .Perturbation import Perturbation
 from .Results import Results
+from .Runner import Runner, run_together
 
 
 class MonteCarlo:
@@ -50,15 +46,14 @@ class MonteCarlo:
         workers: int = 1,
         filename: str = "MONTE_CARLO.h5",
     ):
-        table = read_table(perturbations)
-        results = Results(filename, samples, seed, table)
+        runner = Runner(network, perturbations, fly, seed)
+        results = Results(filename, samples, seed, perturbations, runner.sampler.nominal)
         flights = range(samples + 1)
 
         if workers > 1:
-            places = [find_name(item, fly) for item in (network, perturbations, fly)]
-            finished = fly_together(flights, workers, (places, seed))
+            finished = run_together(flights, workers, network, perturbations, fly, seed)
         else:
-            finished = map(Pilot(network, table, fly, seed).fly_one, flights)
+            finished = map(runner.run, flights)
 
         for record in track(finished, description="Monte Carlo", total=len(flights)):
             results.save(*record)
@@ -70,78 +65,3 @@ class MonteCarlo:
 
         failed = sum(bool(error) for error in self.errors)
         print(f"Saved {len(flights)} flights to {filename}" + (f". {failed} of them failed" if failed else ""))
-
-
-class Pilot:
-    """Flies one flight after another with the same network."""
-
-    def __init__(self, network, table, fly, seed):
-        self.network = network
-        self.table = table
-        self.fly = fly
-        self.seed = seed
-        self.start = network.snapshot()
-
-
-    def fly_one(self, flight):
-
-        inputs = {item.name: item.draw(self.seed, flight) for item in self.table}
-        result, error = {}, ""
-
-        try:
-            for item in self.table:
-                item.set(inputs[item.name])
-            result = self.fly()
-        except Exception as problem:
-            error = f"{type(problem).__name__}: {problem}"
-        finally:
-            self.network.restore(self.start)
-            for item in self.table:
-                item.set(item.nominal)
-
-        return flight, inputs, result, error
-
-
-def read_table(perturbations):
-
-    table = [Perturbation(name, *line) for name, line in perturbations.items()]
-    owners = {}
-
-    for item in table:
-        for state in item.states:
-            if id(state) in owners:
-                raise ValueError(f"{owners[id(state)]} and {item.name} both change the same State")
-            owners[id(state)] = item.name
-
-    return table
-
-
-# ---- Several at the Same Time ---- #
-def fly_together(flights, workers, arguments):
-
-    with ProcessPoolExecutor(workers, get_context("spawn"), start_worker, arguments) as pool:
-        yield from pool.map(fly_in_worker, flights)
-
-
-def start_worker(places, seed):
-    """Each worker reads the script again, and flies the network that it makes."""
-
-    global PILOT
-
-    network, perturbations, fly = [getattr(import_module(module), name) for module, name in places]
-    PILOT = Pilot(network, read_table(perturbations), fly, seed)
-
-
-def fly_in_worker(flight):
-    return PILOT.fly_one(flight)
-
-
-def find_name(item, fly):
-    """The module that something is in and its name there, so that a worker can find its own."""
-
-    for module in (fly.__module__, "__main__"):
-        for name, value in vars(sys.modules[module]).items():
-            if value is item:
-                return module, name
-
-    raise ValueError("With more than one worker, the network, the perturbations and fly each need a name in the script, outside of any function")

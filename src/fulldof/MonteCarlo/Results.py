@@ -13,7 +13,7 @@ class Results:
     The first row is the flight with nothing changed. One that failed has no outputs, so those are
     NaN. A slash in a name is an underscore in the file, and each table has its name as it was given."""
 
-    def __init__(self, filename, samples, seed, perturbations):
+    def __init__(self, filename, samples, seed, perturbations, nominal):
 
         self.filename = filename
         self.flights = samples + 1
@@ -26,9 +26,9 @@ class Results:
             for name in ("inputs", "outputs", "traces", "flights"):
                 file.create_group(name)
 
-            for item in perturbations:
-                self._row(file, "inputs", item.name, 0, item.nominal)
-                file["inputs"][file_name(item.name)].attrs["perturbation"] = str((item.method, *item.distribution))
+            for name, (_, *how) in perturbations.items():
+                self._row(file, "inputs", name, 0, nominal[name])
+                file["inputs"][file_name(name)].attrs["perturbation"] = str(tuple(how))
 
 
     def save(self, flight, inputs, result, error):

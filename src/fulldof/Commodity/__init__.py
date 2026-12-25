@@ -1,10 +1,10 @@
-from .BurningGrain import BurningGrain
+from .Commodities import BurningGrain, SettledLiquid, UllageGas
 from .Commodity import Commodity
-from .SettledLiquid import SettledLiquid
 
 
 __all__ = [
     "BurningGrain",
     "Commodity",
     "SettledLiquid",
+    "UllageGas",
 ]
