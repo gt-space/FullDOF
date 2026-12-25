@@ -63,7 +63,7 @@ The position and velocity are of the body origin, in the launch frame. Those fou
 
 Nothing acts on a body that is not in its loads. Gravity and the effects of a turning Earth are loads too, and will come from Environment.
 
-The equations are in [DYNAMICS.md](src/fulldof/Dynamics/DYNAMICS.md).
+The equations are in [DYNAMICS.md](DYNAMICS.md).
 
 ### `Stage`
 
@@ -96,7 +96,6 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 
 | Group | What it adds | Comes from (old code) |
 |---|---|---|
-| **System** | No physics. `Vehicle`, and how things attach to it | `Vehicle.py` |
 | **Layout** | Mass, CG and inertia of the parts | `Layout`, `Inertia` |
 | **Dynamics** | Position, velocity, attitude, acceleration | `Dynamics` |
 | **Loads** | Thrust and other forces at a point | Part of `Motion` |
@@ -149,7 +148,7 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 | Done | Stage | New physics | FullDOF group | Solid rocket check | Elytra check |
 |---|---|---|---|---|---|
-| [ ] | **0** | None | System | - | Same flight |
+| [ ] | **0** | None | None | - | Same flight |
 | [ ] | **1** | Fixed mass | Layout | Hand calculation | Same dry mass, CG, inertia |
 | [ ] | **2** | Motion | Dynamics, Loads | Free fall, free spin, constant thrust | Compare with old motion |
 | [ ] | **3** | Changing mass | Commodities | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
