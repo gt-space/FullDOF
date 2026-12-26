@@ -1,8 +1,12 @@
-from .Body import Body
 from .Coriolis import Coriolis
+from .Kinematics import Kinematics, Orientation
+from .Kinetics import Kinetics, Velocity
 
 
 __all__ = [
-    "Body",
     "Coriolis",
+    "Kinematics",
+    "Kinetics",
+    "Orientation",
+    "Velocity",
 ]

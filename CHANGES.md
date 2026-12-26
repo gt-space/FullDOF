@@ -69,16 +69,7 @@ Fly with half and with twice as many. When the answer no longer changes, there a
 
 ## What Is Inside the Vehicle
 
-Describe a liquid, a gas, a grain or slosh with a `Commodity`. It only has to know how much there is and where it is:
-
-```python
-FUEL = Commodity("Fuel", VEHICLE, mass=FUEL_MASS, center_of_gravity=FUEL_CENTER_OF_GRAVITY, inertia_per_mass=FUEL_INERTIA_PER_MASS)
-SLOSH = Commodity("Fuel Slosh", VEHICLE, mass=SLOSH_MASS, center_of_gravity=REST_POSITION + SWING)
-```
-
-What makes it move is in the vehicle, as an expression or a component of your own. Without `inertia_per_mass`, it is a single point.
-
-`Inertia` takes anything that has these States, and they can all change during a run:
+Liquids, gases, grains and slosh are components of your own, in the vehicle. Each one only has to have these States, and they can all change during a run:
 
 | State | |
 |---|---|
@@ -98,7 +89,7 @@ They have to change smoothly. Adding up the elements of a container once, and lo
 
 ## Dynamics
 
-A `Body` is something that flies: a whole vehicle, or one stage of it. It takes an `Inertia` and lists of forces, moments and ports. How to use it, how to separate stages, and the equations are in [DYNAMICS.md](DYNAMICS.md).
+`Orientation`, `Velocity`, `Kinetics`, `Kinematics` and `Coriolis`. The forces and moments are added up in the vehicle, with expressions. The equations are in [DYNAMICS.md](DYNAMICS.md).
 
 Everything is about the `reference_point` of the `Inertia`. Use the dry center of gravity, and not the nose tip.
 
