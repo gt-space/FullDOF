@@ -2,7 +2,7 @@
 
 ## Units
 
-Use any units that go together, such as kg, m, s and N, or slug, ft, s and lbf. FullDOF has none of its own. Angles are in radians.
+Use any units that go together, such as kg, m, s and N, or slug, ft, s and lbf. SpaceShot has none of its own. Angles are in radians.
 
 Only the two files from the CAD have to know which ones:
 
@@ -47,7 +47,7 @@ WIRING = LAYOUT.add("Intertank/Wiring", mass=5.0, center=(-3.3, 0.02, 0.0))
 
 `LAYOUT.parts` is a list of the path of every part.
 
-FullDOF only uses the mass of a part, not its material. To get the mass from a material, set it from your side:
+SpaceShot only uses the mass of a part, not its material. To get the mass from a material, set it from your side:
 
 ```python
 WALL = LAYOUT["Fuel Tank/Wall"]
@@ -142,14 +142,14 @@ Fly with `accuracy=`, such as `solve(dt=0.02, t_final=60.0, accuracy=1e-5)`. Wit
 
 ---
 
-# FullDOF and Elytra Implementation Plan
+# SpaceShot and Elytra Implementation Plan
 
-**FullDOF** groups are physics that applies to any vehicle. **Elytra** groups are the things that make it Elytra.
+**SpaceShot** groups are physics that applies to any vehicle. **Elytra** groups are the things that make it Elytra.
 
 The two are developed side by side. Each stage adds one kind of physics, and is checked on a solid rocket (against [RocketPy](https://github.com/RocketPy-Team/RocketPy)) and on Elytra before the next one starts.
 
 
-## FullDOF Groups
+## SpaceShot Groups
 
 | Group | What it adds | Comes from (old code) |
 |---|---|---|
@@ -161,19 +161,19 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 | **Sequences** | Apogee, touchdown, stopping a run | `Sequences/Apogee` |
 | **Structures** | Bending, margins, vibration | New, later |
 
-Not in FullDOF:
+Not in SpaceShot:
 
 - **Controls**, because control laws belong to a vehicle.
-- **Generators**, because FullDOF only reads finished tables.
+- **Generators**, because SpaceShot only reads finished tables.
 - **Environment**, such as gravity, Coriolis, atmosphere, wind and terrain, because it belongs to one place. It comes in as forces.
 - **How a commodity moves**, such as settling, slosh, burning and head pressure, because there are too many ways. It comes in as the mass in each element.
-- **Materials**, because FullDOF only needs what comes from them, such as the mass of a part.
+- **Materials**, because SpaceShot only needs what comes from them, such as the mass of a part.
 - **Monte Carlo**, because FullFlow can already reset, run and save many cases.
 
 
 ## Elytra Groups
 
-### Independent of FullDOF
+### Independent of SpaceShot
 
 These use only FullFlow or plain Python.
 
@@ -185,9 +185,9 @@ These use only FullFlow or plain Python.
 | **Sequences** | Main valve timing |
 | **Generators, Resources, Maps** | Scripts and tables from outside tools |
 
-### Inputs to FullDOF
+### Inputs to SpaceShot
 
-These describe Elytra using FullDOF's classes.
+These describe Elytra using SpaceShot's classes.
 
 | Group | Contains |
 |---|---|
@@ -197,14 +197,14 @@ These describe Elytra using FullDOF's classes.
 | **Environment** | Gravity, Coriolis, launch site, atmosphere, wind, terrain and rail |
 | **Flight, Dispersion** | What to run, and what to perturb |
 
-`Commodities` is the only place Elytra's fluids and FullDOF meet. With fixed acceleration and ambient pressure, `Fluids` should run without FullDOF, like a test on a stand. That lets fluids be debugged separately from flight.
+`Commodities` is the only place Elytra's fluids and SpaceShot meet. With fixed acceleration and ambient pressure, `Fluids` should run without SpaceShot, like a test on a stand. That lets fluids be debugged separately from flight.
 
 
 ## Stages
 
 Finish both checks before starting the next stage. If a result then goes wrong, the new physics is the cause.
 
-| Done | Stage | New physics | FullDOF group | Solid rocket check | Elytra check |
+| Done | Stage | New physics | SpaceShot group | Solid rocket check | Elytra check |
 |---|---|---|---|---|---|
 | [ ] | **0** | None | None | - | Same flight |
 | [ ] | **1** | Fixed mass | Layout | Hand calculation | Same dry mass, CG, inertia |
@@ -221,8 +221,8 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 
 ## Before the First Release
 
-- [ ] Release FullFlow 6.0.0 to PyPI. FullDOF needs it, so `pip install fulldof` cannot work before that.
-- [ ] Add FullDOF as a trusted publisher on PyPI: owner `gt-space`, repository `FullDOF`, workflow `release.yml`.
+- [ ] Release FullFlow 6.0.0 to PyPI. SpaceShot needs it, so `pip install spaceshot` cannot work before that.
+- [ ] Add SpaceShot as a trusted publisher on PyPI: owner `gt-space`, repository `FullDOF`, workflow `release.yml`.
 - [ ] Read a STEP file and a bill of materials that came out of a real CAD program.
 - [ ] Merge `package` into `main`.
 - [ ] Publish a release on GitHub. `release.yml` then sends it to PyPI.

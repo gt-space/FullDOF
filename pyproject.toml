@@ -1,5 +1,5 @@
 [project]
-name = "FullDOF"
+name = "SpaceShot"
 version = "0.0.1"
 description = "Python-native 6DOF flight simulation for rockets, solved together with its fluid systems."
 readme = "README.md"
@@ -63,7 +63,7 @@ Homepage = "https://github.com/gt-space/FullDOF"
 Repository = "https://github.com/gt-space/FullDOF"
 Issues = "https://github.com/gt-space/FullDOF/issues"
 Changelog = "https://github.com/gt-space/FullDOF/blob/main/CHANGELOG.md"
-PyPI = "https://pypi.org/project/fulldof/"
+PyPI = "https://pypi.org/project/spaceshot/"
 
 [build-system]
 requires = ["uv_build>=0.11.18,<0.12.0"]
