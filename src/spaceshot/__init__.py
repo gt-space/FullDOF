@@ -1,5 +1,5 @@
 """
-SpaceShot: 6DOF flight simulation for rockets, solved together with its fluid systems.
+spaceshot: 6DOF flight simulation for rockets, solved together with its fluid systems.
 """
 
 __version__ = "0.0.1"

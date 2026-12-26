@@ -66,7 +66,7 @@ class LayoutGenerator:
             from build123d import import_step
         except ImportError:
             raise ImportError(
-                'Reading a STEP file needs the CAD reader: pip3 install "SpaceShot[cad]". '
+                'Reading a STEP file needs the CAD reader: pip3 install "spaceshot[cad]". '
                 "It needs Python 3.12 or newer."
             ) from None
 
