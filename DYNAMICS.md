@@ -1,23 +1,33 @@
 # Dynamics
 
-Dynamics takes the mass properties of a vehicle and the total force and moment on it, and works out how it moves in six degrees of freedom. It does not know what the forces are or where they come from.
+Dynamics takes the mass properties of a vehicle and the forces and moments on it, and works out how it moves in six degrees of freedom. It does not know what the forces are or where they come from.
 
 
 ## Who Does What
 
 | Component | What it does |
 |---|---|
-| `Orientation` | Matrix from body axes to launch axes, from the quaternion |
-| `Velocity` | Velocity and angular velocity, from the momentum |
-| `Kinetics` | Integrates the momentum, from the force and moment |
-| `Kinematics` | Integrates the position and the quaternion |
+| `Body` | Something that flies. Integrates its momentum, position and attitude |
 | `Coriolis` | What the vehicle feels because the Earth turns |
 
-The mass, first moment and inertia come from an `Inertia`, in `Layout`. The forces are added up in the vehicle, with an expression:
+The mass, first moment and inertia come from an `Inertia`, in `Layout`. The forces, moments and ports are lists:
 
 ```python
-FORCE <<= THRUST_BODY + WEIGHT_BODY + AERODYNAMIC_FORCE_BODY + CORIOLIS.force
+BODY = Body(
+    "Body",
+    VEHICLE,
+    inertia=INERTIA,
+    forces=[(THRUST_BODY, NOZZLE_POSITION), (WEIGHT_BODY, INERTIA.center_of_gravity)],
+    moments=[ROLL_CONTROL_MOMENT],
+    ports=[(NOZZLE_MASS_FLOW, NOZZLE_POSITION)],
+    position=POSITION,
+    quaternion=QUATERNION,
+)
 ```
+
+Positions on the vehicle are in the body frame, from its origin. `Body` works out how far each one is from the reference point.
+
+`Body` makes a second component for the position and attitude, called `Kinematics`. The air pressure depends on where the vehicle is, and the engine depends on the air pressure. In one component, that would be a loop to solve at every step.
 
 
 ## Frames
@@ -57,7 +67,7 @@ $$P = m\,v + \omega \times h + J$$
 
 $$H = I\,\omega + h \times v + K$$
 
-The momentum is integrated, not the velocity. Forces change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. `Velocity` then solves these for $v$ and $\omega$, with the mass there is now.
+The momentum is integrated, not the velocity. Forces change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. `Body` then solves these for $v$ and $\omega$, with the mass there is now.
 
 
 ## What Moves Inside
@@ -86,12 +96,33 @@ The position changes with the velocity in launch axes. The attitude is a quatern
 
 $$\dot q = \tfrac12\, q \otimes \omega$$
 
-`Orientation` sets its length to one before it uses it.
+Its length is set to one before it is used.
 
 
 ## Starting
 
-Give the position, quaternion and both momentums a value to start from. The momentums are zero for a vehicle that is still. For one that is already moving, work them out with the two equations under [Momentum](#momentum).
+Give the position and quaternion a value to start from, and the velocity and angular velocity too if it is already moving. The momentums follow from the first two equations.
+
+While `free` is 0, the body is held. It stays where it is, also when thrust builds up or liquid starts to flow. It flies from the moment that `free` becomes 1.
+
+
+## Stages
+
+Make a `Body` for each thing that flies, with an `Inertia` of what is on it. The same layout or liquid can be in more than one:
+
+```python
+STACK_INERTIA = Inertia("Stack Inertia", VEHICLE, masses=[BOOSTER_LAYOUT, UPPER_LAYOUT, PROPELLANT], reference_point=STACK_DRY_CG)
+UPPER_INERTIA = Inertia("Upper Inertia", VEHICLE, masses=[UPPER_LAYOUT], reference_point=UPPER_DRY_CG)
+
+STACK = Body("Stack", VEHICLE, inertia=STACK_INERTIA, forces=STACK_FORCES, ports=PORTS, free=RELEASED, position=POSITION, quaternion=QUATERNION)
+UPPER = Body("Upper Stage", VEHICLE, inertia=UPPER_INERTIA, forces=UPPER_FORCES, free=SEPARATED, rides_on=STACK)
+```
+
+The upper stage moves along with the stack until `SEPARATED` becomes 1, and flies by itself from there. Draw all layouts in the same body frame. Change `free` with a `Sequence` that has `event=True`, so that a step ends where it changes.
+
+The stack also keeps flying after the separation, as if nothing had happened. Its results only mean something before it.
+
+Each body needs its own gravity, air and other forces, because each one is somewhere else.
 
 
 ## Solving
