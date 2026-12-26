@@ -1,211 +1,105 @@
 # Dynamics
 
-Dynamics takes a mass and any forces on it, and works out how it moves in six degrees of freedom. It does not know what the forces are or where they come from.
-
-- [Who does what](#who-does-what)
-- [Frames](#frames)
-- [Symbols](#symbols)
-- [The idea](#the-idea)
-- [Kinetics](#kinetics)
-- [Kinematics](#kinematics)
-- [How it is solved](#how-it-is-solved)
-- [Holding a body, and changing stage](#holding-a-body-and-changing-stage)
-- [Adding a force](#adding-a-force)
-- [What it assumes](#what-it-assumes)
+Dynamics takes the mass properties of a vehicle and the total force and moment on it, and works out how it moves in six degrees of freedom. It does not know what the forces are or where they come from.
 
 
 ## Who Does What
 
-| File | What it does |
+| Component | What it does |
 |---|---|
-| `Force.py` | One force: how strong it is, where it acts, and any mass that leaves there |
-| `Kinetics.py` | Momentum, and how the forces change it |
-| `Kinematics.py` | Position and attitude, and how the motion changes them |
-| `Body.py` | Puts the two together and gives them to the solver |
-| `Stage.py` | Hands the motion of one or more bodies to others |
-| `Frames.py` | Quaternions |
+| `Orientation` | Matrix from body axes to launch axes, from the quaternion |
+| `Velocity` | Velocity and angular velocity, from the momentum |
+| `Kinetics` | Integrates the momentum, from the force and moment |
+| `Kinematics` | Integrates the position and the quaternion |
+| `Coriolis` | What the vehicle feels because the Earth turns |
 
-The mass, center of gravity and inertia come from `Layout`. Everything that pushes on a body is a `Force`, including gravity and the effects of a turning frame. If there is no `Force` for it, it does not act on the body.
+The mass, first moment and inertia come from an `Inertia`, in `Layout`. The forces are added up in the vehicle, with an expression:
+
+```python
+FORCE <<= THRUST_BODY + WEIGHT_BODY + AERODYNAMIC_FORCE_BODY + CORIOLIS.force
+```
 
 
 ## Frames
 
 | Frame | Used for |
 |---|---|
-| **Body** | Fixed to the body. Forces, positions on the body, the center of gravity and the inertia are in it. |
-| **Launch** | Where the motion is tracked: position, velocity, attitude and momentum |
+| **Body** | Fixed to the vehicle. Everything is in it, except for the two below. |
+| **Launch** | Position, and the velocity that changes it |
 
-The equations treat the launch frame as one that does not accelerate or turn. If it does, that has to come in as a force.
+The equations treat the launch frame as one that does not accelerate or turn. `Coriolis` and `Gravity` have what comes from the Earth turning.
 
-$R$ is the matrix that takes a vector from body axes to launch axes.
+
+## The Reference Point
+
+The dynamics are about one point that stays where it is on the vehicle. The position and velocity are of that point, and moments are about it. Use the dry center of gravity, or any point near the center of gravity.
+
+It does not have to be the origin of the body frame. A layout is often measured from the nose tip, but do not use that as the reference point. The angular momentum about it is nearly all from the vehicle flying along, and small errors in that become large ones in how it turns.
 
 
 ## Symbols
 
-| Symbol | Meaning | Axes |
-|---|---|---|
-| $m$ | Mass | |
-| $c$ | Center of gravity, from the body origin | Body |
-| $I$ | Inertia about the center of gravity | Body |
-| $v$ | Velocity of the body origin | Body |
-| $\omega$ | Angular velocity | Body |
-| $F_i,\ M_i$ | A force, and its extra moment | Body |
-| $r_i$ | Where a force acts, from the body origin | Body |
-| $\dot m_i$ | Mass leaving at $r_i$, below zero for mass coming in | |
-| $J,\ K$ | Momentum and angular momentum of mass that moves inside the body | Body |
-| $P,\ H$ | Momentum, and angular momentum about the center of gravity | Launch |
-
-
-## The Idea
-
-The momentum is integrated, not the velocity. Forces change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. The velocity is then whatever gives that momentum with the mass there is now.
-
-Thirteen numbers are integrated:
-
-| Numbers | What | Changed by |
-|---|---|---|
-| 3 | $P$ | Forces |
-| 3 | $H$ | Moments |
-| 3 | Position of the center of gravity | Velocity |
-| 4 | Attitude quaternion | Angular velocity |
-
-They are in launch axes. In body axes they would turn with the body even with no force on it, and the solver would slowly lose some of them.
-
-The angular momentum is about the center of gravity. About the body origin it would be mostly from the body moving along, and small errors in that would show up in the rotation.
-
-
-## Kinetics
-
-### Momentum
-
-$$P = R\,\big[\,m\,(v + \omega \times c) + J\,\big]$$
-
-$$H = R\,\big[\,I\,\omega + K\,\big]$$
-
-The first part of each is the body moving as one solid piece. $J$ and $K$ are what is left: mass that moves relative to the body.
-
-### Mass that moves inside
-
-Mass can move inside the body, and it can leave. Both are in
-
-$$J = \frac{d(mc)}{dt} + \sum_i \dot m_i\, r_i$$
-
-The first term is how fast mass times center of gravity is changing, and the second adds back what changed only because mass left. Together they are exactly the momentum of the moving mass, whatever path it takes.
-
-$K$ is the angular momentum of the same mass. A moving part gives its own. For anything that does not give one, it is zero about the body origin.
-
-The center of gravity moves along the body at
-
-$$\dot c = \frac{1}{m}\left[\frac{d(mc)}{dt} + c \sum_i \dot m_i\right]$$
-
-### How the forces change it
-
-$$\dot P = R \sum_i \Big[\,F_i - \dot m_i\,(v + \omega \times r_i)\,\Big]$$
-
-$$\dot H = R \sum_i \Big[\,M_i + (r_i - c) \times F_i - \dot m_i\,(r_i - c) \times \big(\omega \times (r_i - c) - \dot c\big)\,\Big]$$
-
-The parts with $F_i$ and $M_i$ are the force itself. The parts with $\dot m_i$ are the momentum that leaving mass had from moving along with the body. How it is pushed out is part of $F_i$.
-
-Without the $\dot m_i$ parts, the mass would drop while the momentum stayed the same, and the body would speed up with nothing pushing it.
-
-
-## Kinematics
-
-The center of gravity is at
-
-$$x_c = x + R\,c, \qquad \dot x_c = R\,(v + \omega \times c + \dot c)$$
-
-where $x$ is the position of the body origin.
-
-The attitude is a quaternion $q$ from body axes to launch axes, with the scalar first:
-
-$$\dot q = \tfrac12\, q \otimes \omega + (1 - q \cdot q)\,q$$
-
-The last term keeps its length at one. It is zero when the length is right, and $R$ always uses the quaternion with its length set to one.
-
-
-## How It Is Solved
-
-`Body` gives FullFlow three things for each of the thirteen numbers:
-
-| Solved for | Integrated | Rate |
-|---|---|---|
-| `velocity` | $P$ | $\dot P$ |
-| `angular_velocity` | $H$ | $\dot H$ |
-| `position` | $x_c$ | $\dot x_c$ |
-| `attitude` | $q$ | $\dot q$ |
-
-FullFlow finds the velocity, angular velocity, position and attitude whose momentum is right at the end of the step. This is why the equations above never have to be turned around, and it is solved together with everything else in the model.
-
-In the code:
-
-1. `evaluate_states` works out where the body is (`evaluate_kinematics`), and its thirteen numbers from the motion (`momentum_from`, `placement`).
-2. The forces are worked out. They can use the motion of the body.
-3. `dynamics` works out the rates (`momentum_rate`, `placement_rate`) and gives everything to FullFlow.
-
-The rates are in `dynamics` and not in `evaluate_states`, so that a force can depend on the motion without the two waiting for each other.
-
-The acceleration of the body origin is `velocity.derivative`. It includes mass that speeds up or slows down inside the body, because that is part of $J$.
-
-Solve with `accuracy=`. FullFlow then picks its own steps. With a fixed step, the error only halves when the step does, and swinging motion dies out faster than it should.
-
-
-## Holding a Body, and Changing Stage
-
-When `free` is 0, the forces do not move the body. They are replaced by whatever gives it the thirteen numbers it has to have:
-
-$$\frac{(\text{numbers it has to have}) - (\text{numbers it had})}{\Delta t}$$
-
-| Body | Numbers it has to have |
+| Symbol | Meaning |
 |---|---|
-| Held by itself | The motion it had, so it stays still |
-| Waiting for its `Stage` | The motion of the previous body, or of several locked together, with its own mass |
-| Stopped by a `Stage` | The motion it had |
-
-When a stage starts, each of its bodies already has the right momentum for its own mass, so nothing jumps.
-
-When several bodies lock together, they line up with the attitude of the first one. With their total momentum $P$, and their total angular momentum $H$ about the center of gravity of all of them, the motion is
-
-$$v_\text{cg} = \frac{P}{m} \qquad \omega = I^{-1} R^T H$$
-
-where $m$ and $I$ are for all of them, placed as they are in their layouts. $J$ and $K$ are left out of $P$ and $H$ here, because each new body has its own.
-
-`Stage` sets `free`, `staged` and `stopped`.
+| $m$ | Mass |
+| $h$ | First moment: mass times how far the center of gravity is from the reference point |
+| $I$ | Inertia about the reference point |
+| $v,\ \omega$ | Velocity of the reference point, and angular velocity |
+| $F,\ M$ | Total force, and total moment about the reference point |
+| $\dot m_i,\ r_i,\ u_i$ | Mass flow out of a port, where the port is from the reference point, and its own velocity along the vehicle |
+| $J,\ K$ | Momentum and angular momentum of what moves inside the vehicle or on its way out |
+| $P,\ H$ | Momentum and angular momentum |
 
 
-## Adding a Force
+## Momentum
 
-A `Force` is in body axes. If it is known in launch axes, turn it with the transpose of `body_to_launch`. This one is constant for every kilogram, which acts at the center of gravity:
+$$P = m\,v + \omega \times h + J$$
 
-```python
-class Weight(Component):
-    def __init__(
-        self,
-        name: str,
-        network: Network,
-        body: Component,
-        gravity: StateArray[3],
-        force: StateArray[3] = None,
-    ):
-        self.setup()
+$$H = I\,\omega + h \times v + K$$
 
-    def evaluate_states(self):
-        R = self.body.body_to_launch.value
-        self.force.value = self.body.inertia.mass.value * R.T @ self.gravity.value
+The momentum is integrated, not the velocity. Forces change momentum directly, so nothing has to be known about how fast the mass, center of gravity or inertia are changing. `Velocity` then solves these for $v$ and $\omega$, with the mass there is now.
 
 
-BODY = Body("Body", NETWORK, inertia=INERTIA)
-WEIGHT = Weight("Weight", NETWORK, body=BODY, gravity=(0.0, 0.0, -9.81))
+## What Moves Inside
 
-Force("Weight Force", NETWORK, body=BODY, force=WEIGHT.force, position=INERTIA.center_of_gravity)
-```
+$$J = \frac{dh}{dt} + \sum_i \dot m_i\, r_i$$
 
-Dynamics needs no change for a new kind of force.
+The first term is how fast the first moment is changing, and the second adds back what changed only because mass left. Together they are exactly the momentum of the moving mass, whatever path it takes.
+
+$K$ is the angular momentum of the same mass. `Inertia` works it out from how the center of gravity of each mass moves, which covers liquid that drains, a grain that burns, slosh, and a part that slides. A mass that swirls or turns by itself gives its own.
+
+So whatever is inside the vehicle only has to give a mass, center of gravity and inertia. Pushing back on the vehicle follows from that.
+
+
+## How the Forces Change It
+
+$$\dot P = F - \omega \times P - \sum_i \dot m_i\,(v + \omega \times r_i + u_i)$$
+
+$$\dot H = M - \omega \times H - v \times P - \sum_i \dot m_i\; r_i \times (v + \omega \times r_i + u_i)$$
+
+The parts with $\omega \times$ and $v \times$ are there because the body axes turn and move. The parts with $\dot m_i$ are the momentum that leaving mass had from moving along with the vehicle. How it is pushed out is part of $F$.
+
+
+## Position and Attitude
+
+The position changes with the velocity in launch axes. The attitude is a quaternion $q$ from body axes to launch axes, with the scalar first:
+
+$$\dot q = \tfrac12\, q \otimes \omega$$
+
+`Orientation` sets its length to one before it uses it.
+
+
+## Starting
+
+Give the position, quaternion and both momentums a value to start from. The momentums are zero for a vehicle that is still. For one that is already moving, work them out with the two equations under [Momentum](#momentum).
+
+
+## Solving
+
+Solve with `accuracy=`, such as `solve(dt=0.1, t_final=200.0, accuracy=1e-5)`. With a fixed step, the error only halves when the step does.
 
 
 ## What It Assumes
 
-- The body is rigid, apart from parts that are moved on purpose and mass that flows.
-- Leaving mass leaves at the position of its force.
-- Mass that moves inside has no angular momentum about the body origin, unless it gives one.
-- Bodies in a `Stage` have the same body origin and axes.
+- The vehicle is rigid, apart from what moves inside.
+- Leaving mass leaves at the position of its port.

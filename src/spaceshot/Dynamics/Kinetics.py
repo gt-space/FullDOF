@@ -1,140 +1,151 @@
-"""The momentum of a Body, and how the forces on it change it.
-
-m, c and I are the mass, center of gravity and inertia. J and K are the momentum and angular
-momentum of the mass that moves inside the body or on its way out, in body axes."""
-
 import numpy as np
+from fullflow import (
+    Component,
+    Network,
+    State,
+    StateArray,
+)
 
-from .Frames import quaternion_to_matrix
-
-
-# ---- Mass That Moves Inside ---- #
-def internal_momentum(body):
-
-    J = body.inertia.first_moment_rate.value
-
-    for item in body.forces:
-        J = J + item.mass_flow.value * item.exit_position()
-
-    K = body.inertia.internal_angular_momentum.value - np.cross(body.inertia.center_of_gravity.value, J)
-
-    return J, K
+from .Frames import cross
 
 
-def center_of_gravity_rate(body):
-    """How fast the center of gravity moves along the body."""
-
-    rate = body.inertia.first_moment_rate.value
-
-    for item in body.forces:
-        rate = rate + item.mass_flow.value * body.inertia.center_of_gravity.value
-
-    return rate / body.inertia.mass.value
+# Everything here is in body axes, and measured from the reference point. That is a point that stays
+# where it is on the body, near the center of gravity, such as the dry center of gravity. Far from it,
+# such as at the nose tip, the angular momentum is mostly from the body moving along, and small errors
+# in that show up in the rotation.
+#
+# Ports are where mass leaves. Each one is (mass flow, position), or (mass flow, position, velocity)
+# if the port itself moves along the body.
 
 
-# ---- Momentum ---- #
-def momentum_from(body, velocity, attitude, omega):
-    """Momentum, and angular momentum about the center of gravity, in launch axes."""
+class Velocity(Component):
+    """Velocity of the reference point and angular velocity, from the momentum.
 
-    m = body.inertia.mass.value
-    c = body.inertia.center_of_gravity.value
-    I = body.inertia.inertia.value
-    J, K = internal_momentum(body)
-    R = quaternion_to_matrix(attitude)
+    first_moment                    mass times how far the center of gravity is from the reference point
+    inertia                         about the reference point
+    internal_angular_momentum       of whatever moves inside the body"""
 
-    return np.concatenate((
-        m * (velocity + R @ np.cross(omega, c)) + R @ J,
-        R @ (I @ omega + K),
-    ))
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        mass: State,
+        first_moment: StateArray[3],
+        inertia: StateArray[3, 3],
+        linear_momentum: StateArray[3],
+        angular_momentum: StateArray[3],
+        ports: list,
+        internal_angular_momentum: StateArray[3] = (0.0, 0.0, 0.0),
+        velocity: StateArray[3] = None,
+        angular_velocity: StateArray[3] = None,
+    ):
+        self.setup()
 
+    @property
+    def ignored_export_attributes(self):
+        return {"ports"}
 
-def momentum_inside(body):
-    """The part of both that is from mass that moves inside, in launch axes."""
+    def evaluate_states(self):
 
-    J, K = internal_momentum(body)
-    R = body.body_to_launch.value
+        m = self.mass.value
+        h = self.first_moment.value
+        I = self.inertia.value
 
-    return np.concatenate((R @ J, R @ K))
+        P = self.linear_momentum.value
+        H = self.angular_momentum.value
 
+        # Momentum of what moves inside the body or on its way out
+        J = self.first_moment.derivative.value
+        K = self.internal_angular_momentum.value
 
-def joined_motion(bodies):
-    """Position, velocity, attitude and angular velocity of several bodies, if they locked together now.
+        for flow, position, *moving in self.ports.value:
+            J = J + flow.value * numbers(position)
 
-    They line up with the attitude of the first one, and keep their total momentum and angular
-    momentum. One body by itself keeps the motion it has."""
+        hx = np.array([
+            [0.0, -h[2], h[1]],
+            [h[2], 0.0, -h[0]],
+            [-h[1], h[0], 0.0],
+        ])
 
-    first = bodies[0]
+        A = np.block([
+            [m * np.eye(3), -hx],
+            [hx, I],
+        ])
 
-    if len(bodies) == 1:
-        return first.position.value, first.velocity.value, first.attitude.value, first.angular_velocity.value
+        v, omega = np.split(np.linalg.solve(A, np.concatenate((P - J, H - K))), 2)
 
-    # All of them together: c and I are in body axes, and the rest is in launch axes
-    m = 0.0
-    c = np.zeros(3)
-    position = np.zeros(3)      # of the center of gravity
-    momentum = np.zeros(3)
-
-    for body in bodies:
-        mass = body.inertia.mass.value
-        m = m + mass
-        c = c + mass * body.inertia.center_of_gravity.value
-        position = position + mass * body.center_of_gravity_position.value
-        momentum = momentum + mass * center_of_gravity_velocity(body)
-
-    c = c / m
-    position = position / m
-    velocity = momentum / m
-
-    I = np.zeros((3, 3))
-    angular_momentum = np.zeros(3)
-
-    for body in bodies:
-        mass = body.inertia.mass.value
-        offset = body.inertia.center_of_gravity.value - c
-        I = I + body.inertia.inertia.value + mass * (offset @ offset * np.eye(3) - np.outer(offset, offset))
-
-        spin = body.body_to_launch.value @ body.inertia.inertia.value @ body.angular_velocity.value
-        arm = body.center_of_gravity_position.value - position
-        angular_momentum = angular_momentum + spin + np.cross(arm, mass * center_of_gravity_velocity(body))
-
-    R = first.body_to_launch.value
-    omega = np.linalg.solve(I, R.T @ angular_momentum)
-
-    return position - R @ c, velocity - R @ np.cross(omega, c), first.attitude.value, omega
+        self.velocity.value = v
+        self.angular_velocity.value = omega
 
 
-def center_of_gravity_velocity(body):
-    """In launch axes, without what comes from mass that moves inside."""
+class Kinetics(Component):
+    """Integrates the momentum, from the forces and moments on the body.
 
-    omega = body.angular_velocity.value
+    The momentums need a value to start from, which is zero for a body that is still."""
 
-    return body.velocity.value + body.body_to_launch.value @ np.cross(omega, body.inertia.center_of_gravity.value)
+    def __init__(
+        self,
+        name: str,
+        network: Network,
+        linear_momentum: StateArray[3],
+        angular_momentum: StateArray[3],
+        force: StateArray[3],
+        moment: StateArray[3],
+        velocity: StateArray[3],
+        angular_velocity: StateArray[3],
+        ports: list,
+        linear_rate: StateArray[3] = None,
+        angular_rate: StateArray[3] = None,
+    ):
+        self.setup()
 
+    @property
+    def ignored_export_attributes(self):
+        return {"ports"}
 
-def momentum_rate(body):
-    """How fast the momentum changes because of the forces, in launch axes."""
+    def evaluate_states(self):
 
-    c = body.inertia.center_of_gravity.value
-    c_rate = center_of_gravity_rate(body)
-
-    v = body.velocity_body.value
-    omega = body.angular_velocity.value
-
-    force = np.zeros(3)
-    moment = np.zeros(3)        # about the center of gravity
-
-    for item in body.forces:
-
-        force = force + item.total_force.value
-        moment = moment + item.total_moment.value - np.cross(c, item.total_force.value)
+        P = self.linear_momentum.value
+        H = self.angular_momentum.value
+        v = self.velocity.value
+        omega = self.angular_velocity.value
 
         # Mass that leaves takes its momentum with it
-        mass_flow = item.mass_flow.value
-        r = item.exit_position()
+        linear_flux = np.zeros(3)
+        angular_flux = np.zeros(3)
 
-        force = force - mass_flow * (v + np.cross(omega, r))
-        moment = moment - mass_flow * np.cross(r - c, np.cross(omega, r - c) - c_rate)
+        for flow, position, *moving in self.ports.value:
 
-    R = body.body_to_launch.value
+            r = numbers(position)
+            u = numbers(moving[0]) if moving else np.zeros(3)
 
-    return np.concatenate((R @ force, R @ moment))
+            outlet_velocity = v + cross(omega, r) + u
+
+            linear_flux = linear_flux + flow.value * outlet_velocity
+            angular_flux = angular_flux + flow.value * cross(r, outlet_velocity)
+
+        self.linear_rate.value = (
+            self.force.value
+            - cross(omega, P)
+            - linear_flux
+        )
+
+        self.angular_rate.value = (
+            self.moment.value
+            - cross(omega, H)
+            - cross(v, P)
+            - angular_flux
+        )
+
+    @property
+    def dynamics(self):
+
+        return (
+            [(self.linear_momentum[i], self.linear_rate[i]) for i in range(3)]
+            + [(self.angular_momentum[i], self.angular_rate[i]) for i in range(3)]
+        )
+
+
+# ---- A Position or Velocity That Is Given as States or as Plain Numbers ---- #
+def numbers(value):
+    return np.asarray(value.value if hasattr(value, "value") else value, dtype=float)

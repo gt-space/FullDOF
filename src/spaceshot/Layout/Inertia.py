@@ -10,68 +10,69 @@ from fullflow import (
 class Inertia(Component):
     """Mass, center of gravity and inertia of several masses together, at this moment.
 
-    The masses are a list of anything with a mass, center_of_gravity and inertia, such as a Layout.
-    Any of them can change during a run.
+    The masses are a list of anything with a mass, center_of_gravity and inertia, such as a Layout,
+    or a liquid or a grain of your own. Any of them can change and move during a run. The center of
+    gravity of each one is in the body frame, and its inertia is about that, in body axes.
 
-    The center of gravity is in the body frame. Each inertia is about its own center of gravity,
-    in body axes.
+    center_of_gravity           of all of them, in the body frame
+    inertia                     about that center of gravity
 
-    The first moment rate is how fast mass times center of gravity is changing, and the internal
-    angular momentum is from anything that turns or swirls inside, about the origin. A mass that
-    knows these has them as first_moment_rate and internal_angular_momentum. For one that does not,
-    the first is worked out from its mass and center of gravity, and the second is taken as zero."""
+    The rest is for the dynamics, and is about the reference point. That is a point that stays where
+    it is on the body, near the center of gravity, such as the dry center of gravity:
+
+    first_moment                mass times how far the center of gravity is from the reference point
+    inertia_about_reference
+    internal_angular_momentum   of whatever moves inside
+
+    The last one is worked out from how the center of gravity of each mass moves. A mass that also
+    swirls or turns by itself has to give all of its own, about the body origin, as a State called
+    internal_angular_momentum."""
 
     def __init__(
         self,
         name: str,
         network: Network,
         masses: list[Component],
+        reference_point: StateArray[3] = (0.0, 0.0, 0.0),
         mass: State = None,
         center_of_gravity: StateArray[3] = None,
         inertia: StateArray[3, 3] = None,
-        first_moment_rate: State = None,
-        internal_angular_momentum: State = None,
+        first_moment: StateArray[3] = None,
+        inertia_about_reference: StateArray[3, 3] = None,
+        internal_angular_momentum: StateArray[3] = None,
     ):
         self.setup()
 
     def evaluate_states(self):
 
-        mass = 0.0
-        first_moment = np.zeros(3)
+        reference = self.reference_point.value
 
-        for item in self.masses:
-            mass = mass + item.mass.value
-            first_moment = first_moment + item.mass.value * item.center_of_gravity.value
-
-        center_of_gravity = first_moment / mass
-        inertia = np.zeros((3, 3))
-
-        for item in self.masses:
-            offset = item.center_of_gravity.value - center_of_gravity
-            inertia = inertia + item.inertia.value + offset_inertia(item.mass.value, offset)
-
-        self.mass.value = mass
-        self.center_of_gravity.value = center_of_gravity
-        self.inertia.value = inertia
-
-        first_moment_rate = np.zeros(3)
-        internal_angular_momentum = np.zeros(3)
+        m = 0.0
+        h = np.zeros(3)
+        I = np.zeros((3, 3))
+        K = np.zeros(3)
 
         for item in self.masses:
 
-            if hasattr(item, "first_moment_rate"):
-                first_moment_rate = first_moment_rate + item.first_moment_rate.value
-            else:
-                first_moment_rate = first_moment_rate + (
-                    item.mass.derivative.value * item.center_of_gravity.value
-                    + item.mass.value * item.center_of_gravity.derivative.value
-                )
+            mass = item.mass.value
+            center = item.center_of_gravity.value - reference
+            momentum = mass * item.center_of_gravity.derivative.value
+
+            m = m + mass
+            h = h + mass * center
+            I = I + item.inertia.value + offset_inertia(mass, center)
 
             if hasattr(item, "internal_angular_momentum"):
-                internal_angular_momentum = internal_angular_momentum + item.internal_angular_momentum.value
+                K = K + item.internal_angular_momentum.value - np.cross(reference, momentum)
+            else:
+                K = K + np.cross(center, momentum)
 
-        self.first_moment_rate.value = first_moment_rate
-        self.internal_angular_momentum.value = internal_angular_momentum
+        self.mass.value = m
+        self.center_of_gravity.value = reference + h / m
+        self.inertia.value = I - offset_inertia(m, h / m)
+        self.first_moment.value = h
+        self.inertia_about_reference.value = I
+        self.internal_angular_momentum.value = K
 
 
 # ---- Inertia of a Mass Away From the Point It Is Measured About ---- #

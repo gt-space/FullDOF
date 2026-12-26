@@ -67,77 +67,33 @@ A container is divided into about 200 elements, on a regular grid along the body
 Fly with half and with twice as many. When the answer no longer changes, there are enough.
 
 
-## Commodity
+## What Is Inside the Vehicle
 
-Anything that moves, drains, fills or burns inside of a body. You say how much is in each element, and it works out what that does to the body.
+Liquids, gases, grains and slosh are components of your own, in the vehicle. Each one only has to have these States, and they can all change during a run:
+
+| State | |
+|---|---|
+| `mass` | |
+| `center_of_gravity` | In the body frame |
+| `inertia` | About its center of gravity, in body axes |
+| `internal_angular_momentum` | Only for something that swirls or turns by itself |
+
+`Inertia` adds them up with the layout, and works out how what moves inside pushes on the vehicle:
 
 ```python
-TANK = LAYOUT["Fuel Tank/Volume"]
-
-MOTION = FuelMotion("Fuel Motion", VEHICLE, tank=TANK, ...)       # a component of your own
-
-FUEL = Commodity("Fuel", VEHICLE, motion=MOTION, container=TANK)
-INERTIA = Inertia("Inertia", VEHICLE, masses=[LAYOUT, FUEL])
+INERTIA = Inertia("Inertia", VEHICLE, masses=[LAYOUT, FUEL, OXIDIZER], reference_point=DRY_CENTER_OF_GRAVITY)
 ```
 
-How it moves is up to you, in a component of your own. It has these States:
-
-| | |
-|---|---|
-| `masses` | In each element |
-| `velocities` | Of what is in each element, in body axes. Only for anything that swirls. Without them, what moves between elements is taken to move together as one. |
-| `positions` | Of each mass. Only for something that is not in a container, such as a weight that slides. |
-| `inertias_per_mass` | Of each mass about its own center. Can go with `positions`. |
-
-A few things to know:
-
-- It has to change smoothly. Fluid that jumps to a new place in an instant, or empties one element at a time, makes the solver fail or slow down.
-- `masses` is one number for every element, so it can make a large file. Keep it out of the results with `ignored_export_attributes`.
-- Without `accuracy=`, how fast it moves is only worked out roughly.
+They have to change smoothly. Adding up the elements of a container once, and looking up how far the liquid reaches during the run, is much faster than going through all of them every time.
 
 
 ## Dynamics
 
-### `Body`
+`Orientation`, `Velocity`, `Kinetics`, `Kinematics` and `Coriolis`. The forces and moments are added up in the vehicle, with expressions. The equations are in [DYNAMICS.md](DYNAMICS.md).
 
-Anything that moves because of the forces on it.
+Everything is about the `reference_point` of the `Inertia`. Use the dry center of gravity, and not the nose tip.
 
-```python
-ROCKET = Body("Rocket", VEHICLE, inertia=INERTIA, position=..., velocity=..., attitude=..., angular_velocity=...)
-```
-
-The position and velocity are of the body origin, in the launch frame. Those four are the start when you give them, and the motion after that. The acceleration is `ROCKET.velocity.derivative`.
-
-The equations are in [DYNAMICS.md](DYNAMICS.md).
-
-### `Force`
-
-What pushes on a body, and where. The force and position are three numbers, or one row of three for each point.
-
-```python
-Force("Thrust", VEHICLE, body=ROCKET, force=StateArray([THRUST_FORCE, 0.0, 0.0]), position=(-9.6, 0.0, 0.0), mass_flow=ENGINE_FLOW)
-```
-
-`mass_flow` is mass that leaves there. Without it on an engine, the vehicle speeds up more than it should.
-
-Nothing else acts on a body. Gravity and the effects of a turning planet are forces too, from your side.
-
-### `Stage`
-
-One body becoming others, several becoming one, or one with a new layout.
-
-```python
-Stage("Second Stage", VEHICLE, previous=STACK, bodies=[BOOSTER, UPPER_STAGE], start=SEPARATED)
-Stage("Docking", VEHICLE, previous=[CHASER, TARGET], bodies=[JOINED], start=DOCKED)
-```
-
-When `start` becomes 1, `previous` stops and the `bodies` fly on from where it was. Until then they move along with it.
-
-Bodies that join keep their total momentum and angular momentum, and line up with the first one. Give each one the origin and axes of the joined layout, so that they are all at the same position and attitude when they fit together.
-
-### Accuracy
-
-Fly with `accuracy=`, such as `solve(dt=0.02, t_final=60.0, accuracy=1e-5)`. Without it, the error only halves when `dt` does.
+Fly with `accuracy=`, such as `solve(dt=0.1, t_final=200.0, accuracy=1e-5)`. Without it, the error only halves when `dt` does.
 
 
 ---
@@ -155,8 +111,6 @@ The two are developed side by side. Each stage adds one kind of physics, and is 
 |---|---|---|
 | **Layout** | Mass, CG and inertia of the parts | `Layout`, `Inertia` |
 | **Dynamics** | Position, velocity, attitude, acceleration | `Dynamics` |
-| **Forces** | Thrust and other forces at a point | Part of `Motion` |
-| **Commodity** | What a fluid, solid or gas inside does to the body | `FluidDistribution` |
 | **Aerodynamics** | Airspeed, angle of attack, aero forces | `Aerodynamics` |
 | **Sequences** | Apogee, touchdown, stopping a run | `Sequences/Apogee` |
 | **Structures** | Bending, margins, vibration | New, later |
@@ -166,7 +120,7 @@ Not in spaceshot:
 - **Controls**, because control laws belong to a vehicle.
 - **Generators**, because spaceshot only reads finished tables.
 - **Environment**, such as gravity, Coriolis, atmosphere, wind and terrain, because it belongs to one place. It comes in as forces.
-- **How a commodity moves**, such as settling, slosh, burning and head pressure, because there are too many ways. It comes in as the mass in each element.
+- **What is inside the vehicle**, such as liquids, grains, slosh and head pressure, because there are too many ways. It comes in as a mass, center of gravity and inertia.
 - **Materials**, because spaceshot only needs what comes from them, such as the mass of a part.
 - **Monte Carlo**, because FullFlow can already reset, run and save many cases.
 
@@ -208,14 +162,14 @@ Finish both checks before starting the next stage. If a result then goes wrong, 
 |---|---|---|---|---|---|
 | [ ] | **0** | None | None | - | Same flight |
 | [ ] | **1** | Fixed mass | Layout | Hand calculation | Same dry mass, CG, inertia |
-| [ ] | **2** | Motion | Dynamics, Forces | Free fall, free spin, constant thrust | Compare with old motion |
-| [ ] | **3** | Changing mass | Commodity | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
+| [ ] | **2** | Motion | Dynamics | Free fall, free spin, constant thrust | Compare with old motion |
+| [ ] | **3** | Changing mass | Layout, Dynamics | Rocket equation, then RocketPy with no air | Same wet mass, CG, inertia |
 | [ ] | **4** | Earth and air | None | RocketPy's atmosphere and gravity | Same ambient conditions |
 | [ ] | **5** | Aero | Aerodynamics | RocketPy with drag, then stability | Same forces |
 | [ ] | **6** | Flight affecting fluids | None | Not needed | Small, explainable change |
 | [ ] | **7** | Launch and wind | Sequences | RocketPy with a rail and wind | Clear change |
 | [ ] | **8** | Uncertainty | None | Any run replays exactly | Same nominal flight |
-| [ ] | **Later** | Slosh, structures, parachute | Structures | - | - |
+| [ ] | **Later** | Staging, slosh, structures, parachute | Structures | - | - |
 
 ---
 

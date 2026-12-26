@@ -1,30 +1,36 @@
 import numpy as np
 
 
-def quaternion_to_matrix(quaternion):
+# ---- Cross Product ---- #
+def cross(a, b):
+    """Cross product of two 3-vectors. np.cross is several times slower for a single pair."""
+
+    ax, ay, az = a
+    bx, by, bz = b
+
+    return np.array([ay*bz - az*by, az*bx - ax*bz, ax*by - ay*bx])
+
+
+# ---- Quaternion to Rotation Matrix ---- #
+def quaternion_to_rotation_matrix(quaternion):
     """Matrix from body axes to launch axes."""
 
-    w, x, y, z = quaternion / np.sqrt(quaternion @ quaternion)
+    q0, q1, q2, q3 = quaternion / np.linalg.norm(quaternion)
 
     return np.array([
-        [1 - 2*(y*y + z*z), 2*(x*y - w*z), 2*(x*z + w*y)],
-        [2*(x*y + w*z), 1 - 2*(x*x + z*z), 2*(y*z - w*x)],
-        [2*(x*z - w*y), 2*(y*z + w*x), 1 - 2*(x*x + y*y)],
+        [
+            1 - 2*(q2**2 + q3**2),
+            2*(q1*q2 - q0*q3),
+            2*(q1*q3 + q0*q2),
+        ],
+        [
+            2*(q1*q2 + q0*q3),
+            1 - 2*(q1**2 + q3**2),
+            2*(q2*q3 - q0*q1),
+        ],
+        [
+            2*(q1*q3 - q0*q2),
+            2*(q2*q3 + q0*q1),
+            1 - 2*(q1**2 + q2**2),
+        ],
     ])
-
-
-def quaternion_rate(quaternion, angular_velocity):
-    """How fast the quaternion changes, for an angular velocity in body axes."""
-
-    w, x, y, z = quaternion
-    p, q, r = angular_velocity
-
-    rate = 0.5 * np.array([
-        -x*p - y*q - z*r,
-        w*p + y*r - z*q,
-        w*q + z*p - x*r,
-        w*r + x*q - y*p,
-    ])
-
-    # The second part keeps its length at one
-    return rate + (1.0 - quaternion @ quaternion) * quaternion

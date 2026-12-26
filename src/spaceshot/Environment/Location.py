@@ -12,7 +12,7 @@ from .Ellipsoid import earth_to_geodetic, east_north_up
 class Location(Component):
     """Where a point is on the Earth, such as for reading maps of the air and the ground.
 
-    position            in the launch frame, such as body.center_of_gravity_position
+    position            in the launch frame, such as of the center of gravity
 
     latitude            geodetic [deg]
     longitude           [deg]
